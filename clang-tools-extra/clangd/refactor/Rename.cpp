@@ -207,6 +207,19 @@ bool isExcluded(const NamedDecl &RenameDecl) {
          isProtoFile(RenameDecl.getLocation(), SM);
 }
 
+// A symbol that can only be named inside one declaration of the main file:
+// function-local symbols, and the parameters of a requires-expression, which
+// belong to its body rather than to a function.
+bool isLocalSymbol(const NamedDecl &RenameDecl) {
+  if (RenameDecl.getParentFunctionOrMethod())
+    return true;
+  for (const DeclContext *DC = RenameDecl.getDeclContext(); DC;
+       DC = DC->getParent())
+    if (isa<RequiresExprBodyDecl>(DC))
+      return true;
+  return false;
+}
+
 enum class ReasonToReject {
   NoSymbolFound,
   NoIndexProvided,
@@ -240,7 +253,7 @@ std::optional<ReasonToReject> renameable(const NamedDecl &RenameDecl,
       return ReasonToReject::UnsupportedSymbol;
   }
   // function-local symbols is safe to rename.
-  if (RenameDecl.getParentFunctionOrMethod())
+  if (isLocalSymbol(RenameDecl))
     return std::nullopt;
 
   if (isExcluded(RenameDecl))
@@ -1585,7 +1598,7 @@ llvm::Expected<RenameResult> rename(const RenameInputs &RInputs) {
 
   // return the main file edit if this is a within-file rename or the symbol
   // being renamed is function local.
-  if (RenameDecl.getParentFunctionOrMethod()) {
+  if (isLocalSymbol(RenameDecl)) {
     Result.GlobalChanges = FileEdits(
         {std::make_pair(RInputs.MainFilePath, std::move(MainFileEdits))});
     return Result;

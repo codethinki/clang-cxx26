@@ -1489,6 +1489,33 @@ TEST(RenameTest, ObjCWithinFileRename) {
   }
 }
 
+TEST(RenameTest, RequiresExpressionParameter) {
+  // A requires-expression parameter is only visible inside the
+  // requires-expression, so it is renamed like a function-local symbol.
+  Annotations Code(R"cpp(
+    template <class Context>
+    concept CanChangeBudget = requires(Context &[[^c]]) {
+      [[c]].config();
+      requires sizeof([[c]]) > 0;
+    };
+    template <class T>
+    concept Other = requires(T c) { c.other(); };
+  )cpp");
+  for (llvm::StringRef Filename : {"main.cpp", "header.h"}) {
+    SCOPED_TRACE(Filename);
+    TestTU TU = TestTU::withCode(Code.code());
+    TU.Filename = Filename.str();
+    if (Filename.ends_with(".h"))
+      TU.ExtraArgs.push_back("-xc++-header");
+    TU.ExtraArgs.push_back("-std=c++20");
+    auto AST = TU.build();
+    auto Result = rename({Code.point(), "context", AST, testPath(TU.Filename)});
+    ASSERT_TRUE(bool(Result)) << llvm::toString(Result.takeError());
+    EXPECT_EQ(applyEdits(std::move(Result->GlobalChanges)).front().second,
+              expectedResult(Code, "context"));
+  }
+}
+
 TEST(RenameTest, Renameable) {
   struct Case {
     const char *Code;
