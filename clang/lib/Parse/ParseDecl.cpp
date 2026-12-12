@@ -2994,14 +2994,20 @@ bool Parser::ParseImplicitInt(DeclSpec &DS, CXXScopeSpec *SS,
             << TokenName << TagName;
       }
 
-      // Parse this as a tag as if the missing tag were present.
+      // Parse this as a tag as if the missing tag were present. Where the
+      // context cannot define a type, such as a trailing return type, keep
+      // that context: a following '{' then stays the function or match body
+      // rather than being taken as the start of a class definition.
+      DeclSpecContext TagDSC =
+          isDefiningTypeSpecifierContext(DSC, getLangOpts().CPlusPlus) ==
+                  AllowDefiningTypeSpec::No
+              ? DSC
+              : DeclSpecContext::DSC_normal;
       if (TagKind == tok::kw_enum)
-        ParseEnumSpecifier(Loc, DS, TemplateInfo, AS,
-                           DeclSpecContext::DSC_normal);
+        ParseEnumSpecifier(Loc, DS, TemplateInfo, AS, TagDSC);
       else
         ParseClassSpecifier(TagKind, Loc, DS, TemplateInfo, AS,
-                            /*EnteringContext*/ false,
-                            DeclSpecContext::DSC_normal, Attrs);
+                            /*EnteringContext*/ false, TagDSC, Attrs);
       return true;
     }
   }
