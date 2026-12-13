@@ -2851,6 +2851,16 @@ static bool macro_located_diagnostic(APValue &Result, ASTContext &C,
   SourceLocation Loc = TokenFirst ? TokenFirst->getLocation() : SourceLocation();
   PartialDiagnostic &PD = Diagnoser(Loc, DiagID);
   PD << StringRef(Message);
+  // A (first, last) pair reports the range first through the end of last, as
+  // long as both ends are plain locations in one file.
+  if (TokenLast && TokenFirst) {
+    const SourceManager &SM = C.getSourceManager();
+    SourceLocation LastLoc = TokenLast->getLocation();
+    if (isUsableFileLoc(Loc, SM) && isUsableFileLoc(LastLoc, SM) &&
+        SM.isWrittenInSameFile(Loc, LastLoc) &&
+        !SM.isBeforeInTranslationUnit(LastLoc, Loc))
+      PD << CharSourceRange::getTokenRange(Loc, LastLoc);
+  }
 
   const unsigned FixIndex = MessageIndex + 2;
   APValue Operation, FirstValue, LastValue;
