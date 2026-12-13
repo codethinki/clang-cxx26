@@ -12,7 +12,7 @@ semantic-tokens never-contain 3:92:4:variable
 hover-flag-use must-contain static-property `permissions::read`
 hover-flag-use must-contain Type: `const permissions`
 hover-flag-use must-contain constexpr permissions read
-hover-flag-use never-contain NOTHING
+hover-flag-use never-contain mask_
 # The valid file has no diagnostics (the macro's own checks stay silent).
 diagnostics must-contain 0 diagnostics
 diagnostics never-contain reported an error
@@ -20,7 +20,7 @@ diagnostics never-contain static assertion
 # Completing inside a value finds the earlier flag; the macro adds none of its own.
 completion-in-value must read edits= insertText=read kind=10 detail= documentation=
 completion-in-value never mask_
-completion-in-value never-contain hx_
+completion-in-value never-contain read edits= insertText=read kind=5
 # After 'permissions::' the flags are offered, and the private field is not.
 completion-flag-scope must read edits= insertText=read kind=10 detail= documentation=
 completion-flag-scope must write edits= insertText=write kind=10 detail= documentation=
@@ -28,3 +28,5 @@ completion-flag-scope must exec edits= insertText=exec kind=10 detail= documenta
 completion-flag-scope must all edits= insertText=all kind=10 detail= documentation=
 completion-flag-scope never bits_ edits= insertText=bits_ kind=5 detail= documentation=
 completion-flag-scope never-contain bits_
+completion-flag-scope never-contain mask_
+completion-flag-scope never-contain table
