@@ -116,6 +116,11 @@ consteval bool __complete(
 // Consequently clangd can report roles only for evaluations it observes while
 // parsing the current translation unit; after a fatal error, diagnostic
 // suppression prevents roles from being reported.
+// Returns true when the role was recorded. A token that came through a
+// preprocessor macro argument is recorded at its spelled location. A token
+// with no usable source position (no location, a macro body expansion,
+// scratch space, or two tokens that do not describe a usable range) records
+// nothing and returns false; evaluation continues.
 consteval bool __role(token __where, __semantic_token_kind __kind,
                       unsigned __modifiers = 0) {
   return __metafunction(__detail::__metafn_macro_token_role, __where, __kind,

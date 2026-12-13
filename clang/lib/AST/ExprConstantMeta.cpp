@@ -2943,16 +2943,28 @@ static bool macro_token_role(APValue &Result, ASTContext &C, MetaActions &Meta,
     return true;
 
   const SourceManager &SM = C.getSourceManager();
-  SourceLocation Begin = First->getLocation();
-  SourceLocation End = IsRange ? Last->getLocation() : Begin;
-  auto IsUsable = [&](SourceLocation Loc) {
-    return Loc.isValid() && !Loc.isMacroID() &&
-           !SM.isWrittenInScratchSpace(Loc);
+  // A token without a usable source position (no location, a macro body
+  // expansion, scratch space, or endpoints that are not a usable range)
+  // records nothing and reports false; only API misuse fails evaluation.
+  auto NotRecorded = [&] { return SetAndSucceed(Result, makeBool(C, false)); };
+  // A token that came through a preprocessor macro argument is spelled in the
+  // file: record the role at the spelling.
+  auto MapLocation = [&](SourceLocation Loc) {
+    if (Loc.isValid() && Loc.isMacroID()) {
+      if (!SM.isMacroArgExpansion(Loc))
+        return SourceLocation();
+      Loc = SM.getSpellingLoc(Loc);
+    }
+    if (!Loc.isValid() || Loc.isMacroID() || SM.isWrittenInScratchSpace(Loc))
+      return SourceLocation();
+    return Loc;
   };
-  if (!IsUsable(Begin) || !IsUsable(End) ||
+  SourceLocation Begin = MapLocation(First->getLocation());
+  SourceLocation End = IsRange ? MapLocation(Last->getLocation()) : Begin;
+  if (Begin.isInvalid() || End.isInvalid() ||
       SM.getFileID(Begin) != SM.getFileID(End) ||
       SM.isBeforeInTranslationUnit(End, Begin))
-    return true;
+    return NotRecorded();
 
   // Validate and collect the whole interval before recording anything. This
   // avoids partial roles when endpoints do not describe a usable token range.
@@ -2962,7 +2974,7 @@ static bool macro_token_role(APValue &Result, ASTContext &C, MetaActions &Meta,
     Token Raw;
     if (Lexer::getRawToken(Loc, Raw, SM, C.getLangOpts(), true) ||
         Raw.getLocation() != Loc)
-      return true;
+      return NotRecorded();
     Locations.push_back(Loc);
     if (Loc == End)
       break;
@@ -2970,11 +2982,11 @@ static bool macro_token_role(APValue &Result, ASTContext &C, MetaActions &Meta,
         Raw.getLocation(), 0, SM, C.getLangOpts());
     if (!Next.isValid() || Next == Loc ||
         SM.isBeforeInTranslationUnit(End, Next))
-      return true;
+      return NotRecorded();
     Token NextToken;
     if (Lexer::getRawToken(Next, NextToken, SM, C.getLangOpts(), true) ||
         SM.isBeforeInTranslationUnit(End, NextToken.getLocation()))
-      return true;
+      return NotRecorded();
     Loc = NextToken.getLocation();
   }
 

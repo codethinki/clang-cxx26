@@ -6,3 +6,5 @@ constexpr auto pending = qty!(3  );
 constexpr auto prefix = qty!(3 k + 1 m);
 constexpr auto closing = qty!(3 );
 constexpr auto mixed = qty!(3 km + 2 s);
+#define ID(x) (x)
+constexpr auto wrapped = ID(qty!(3 km));

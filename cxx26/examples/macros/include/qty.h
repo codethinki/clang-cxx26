@@ -292,13 +292,8 @@ private:
     return false;
   }
 
-  // (A token that came through a preprocessor macro argument has no usable
-  // source range, and setting a role on it is not a constant expression, so
-  // it gets none.)
   consteval void role(std::size_t at, mx::__semantic_token_kind kind) {
-    std::source_location begin = mx::__token_begin(t_[at]), end = mx::__token_end(t_[at]);
-    if (begin.line() != end.line() || begin.column() != end.column())
-      (void)mx::__role(t_[at], kind);
+    (void)mx::__role(t_[at], kind);
   }
 
   consteval bool is_additive(std::size_t i) const { return sp_[i] == "+" || sp_[i] == "-"; }

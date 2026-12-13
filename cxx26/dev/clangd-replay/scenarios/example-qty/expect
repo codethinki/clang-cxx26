@@ -42,3 +42,7 @@ completion-after-prefix never-contain macro_kit
 # the report). When it is fixed these two lines flip.
 completion-before-paren must-contain macro_kit
 completion-before-paren never-contain km edits=
+# A unit inside a preprocessor macro argument still gets its role, at the
+# spelled token.
+semantic-tokens must-contain 10:36:2:type
+semantic-tokens never-contain 10:36:2:variable
