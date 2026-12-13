@@ -14901,12 +14901,23 @@ static bool callSkipsExpressionMacros(const UnresolvedLookupExpr *ULE) {
          });
 }
 
-/// Whether the call whose callee is \p ULE found only expression macros by
-/// ordinary lookup, and so names nothing unless argument-dependent lookup
-/// finds a function.
-static bool callFoundOnlyExpressionMacros(const UnresolvedLookupExpr *ULE) {
-  return ULE->getNumDecls() && callSkipsExpressionMacros(ULE) &&
-         llvm::all_of(ULE->decls(), Sema::IsExpressionMacro);
+/// Whether the call whose callee is \p ULE and whose arguments are \p Args,
+/// having no candidate, found only expression macros: by ordinary lookup, or
+/// (when that found nothing) by argument-dependent lookup.
+static bool callFoundOnlyExpressionMacros(Sema &S,
+                                          const UnresolvedLookupExpr *ULE,
+                                          ArrayRef<Expr *> Args) {
+  if (!callSkipsExpressionMacros(ULE) ||
+      !llvm::all_of(ULE->decls(), Sema::IsExpressionMacro))
+    return false;
+  if (ULE->getNumDecls())
+    return true;
+  // AddArgumentDependentLookupCandidates skipped what it found: look again.
+  if (!ULE->requiresADL())
+    return false;
+  ADLResult Fns;
+  S.ArgumentDependentLookup(ULE->getName(), ULE->getExprLoc(), Args, Fns);
+  return llvm::any_of(Fns, Sema::IsExpressionMacro);
 }
 
 void Sema::AddOverloadedCallCandidates(UnresolvedLookupExpr *ULE,
@@ -15528,9 +15539,9 @@ static ExprResult FinishOverloadedCallExpr(Sema &SemaRef, Scope *S, Expr *Fn,
   }
 
   case OR_No_Viable_Function: {
-    // Ordinary lookup found only macros, which a call never selects, and
-    // argument-dependent lookup found no function.
-    if (CandidateSet->empty() && callFoundOnlyExpressionMacros(ULE)) {
+    // Lookup found only macros, which a call never selects, and no function.
+    if (CandidateSet->empty() &&
+        callFoundOnlyExpressionMacros(SemaRef, ULE, Args)) {
       SemaRef.Diag(ULE->getNameLoc(), diag::err_macro_requires_invocation)
           << ULE->getName() << (ULE->getName().getAsString() + "!(...)");
       return ExprError();

@@ -85,3 +85,11 @@ __macro onlymacro(std::meta::token_sequence ts) { return ^^{ 0 }; }
 int g = onlymacro(1); // expected-error {{'onlymacro' is an expression macro and must be invoked as onlymacro!(...)}}
 void g2() { onlymacro(1); } // expected-error {{'onlymacro' is an expression macro and must be invoked as onlymacro!(...)}}
 int g3 = ::onlymacro(1); // expected-error {{'onlymacro' is an expression macro and must be invoked as onlymacro!(...)}}
+
+// Ordinary lookup finds nothing and argument-dependent lookup only a macro.
+namespace adl_only {
+struct T {};
+__macro pick_only(T t) { return ^^{ 0 }; }
+} // namespace adl_only
+int h = pick_only(adl_only::T{}); // expected-error {{'pick_only' is an expression macro and must be invoked as pick_only!(...)}}
+void h2() { pick_only(adl_only::T{}); } // expected-error {{'pick_only' is an expression macro and must be invoked as pick_only!(...)}}
