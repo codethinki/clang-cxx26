@@ -58,6 +58,25 @@ __macro decoded_size(std::meta::token_sequence ts) {
   return ^^{ \(v ? static_cast<int>(v->size()) : -1) };
 }
 
+// quote(string_value(lit)) lexed again and decoded must give the same value.
+__macro round_trip(std::meta::token_sequence ts) {
+  std::optional<std::string> v = macro_kit::string_value(ts[0]);
+  if (!v)
+    return ^^{ false };
+  std::meta::token_sequence again = std::meta::tokenize(macro_kit::quote(*v));
+  std::optional<std::string> w = macro_kit::string_value(again[0]);
+  return ^^{ \(w && *w == *v) };
+}
+
+// A default-constructed token has no location, and never touches.
+__macro locationless(std::meta::token_sequence ts) {
+  std::meta::token none{};
+  int line = static_cast<int>(std::meta::__x::__token_begin(none).line());
+  bool touches = macro_kit::touching(none, none) || macro_kit::touching(none, ts[0]) ||
+                 macro_kit::touching(ts[0], none);
+  return ^^{ \(line == 0 && !touches) };
+}
+
 __macro number(std::meta::token_sequence ts) {
   std::optional<double> v = macro_kit::number_value(ts[0]);
   return ^^{ \(v ? *v : -1.0) };
@@ -110,6 +129,21 @@ static_assert(decoded_size!(name) == -1);
 static_assert(decoded_size!(42) == -1);
 static_assert(decoded_size!('a') == -1);
 static_assert(decoded_size!(u8"a") == -1);
+
+static_assert(decoded_size!("\001") == 1);
+static_assert(decoded_size!("\0001") == 2);
+static_assert(decoded_size!("\12") == 1);
+static_assert(decoded_size!("\1234") == 2);
+static_assert(decoded_size!("\400") == -1);
+static_assert(decoded_size!("\x7f") == 1);
+static_assert(round_trip!("a\001b"));
+static_assert(round_trip!("\0001"));
+static_assert(round_trip!("\x7f"));
+static_assert(round_trip!("\""));
+static_assert(round_trip!("\\"));
+static_assert(round_trip!("plain text"));
+static_assert(round_trip!("t\tr\r\n\0z"));
+static_assert(locationless!(c));
 
 static_assert(number!(9.81) == 9.81);
 static_assert(number!(1e3) == 1000.0);

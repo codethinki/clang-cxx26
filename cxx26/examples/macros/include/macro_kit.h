@@ -128,7 +128,7 @@ consteval bool is_digit(char c) { return c >= '0' && c <= '9'; }
 } // namespace detail
 
 // The decoded value of a narrow string literal: "..." with the escapes
-// \n \t \r \0 \\ \" \' \xHH, or a raw string R"d(...)d". Anything else
+// \n \t \r \\ \" \' \ooo (octal, 1-3 digits, so \0 too) \xHH, or a raw string R"d(...)d". Anything else
 // (including prefixed literals such as u8"" and L"") gives nullopt.
 consteval std::optional<std::string> string_value(std::meta::token t) {
   if (std::meta::token_kind_of(t) != std::meta::token_kind::literal)
@@ -161,10 +161,20 @@ consteval std::optional<std::string> string_value(std::meta::token t) {
     case 'n': out += '\n'; break;
     case 't': out += '\t'; break;
     case 'r': out += '\r'; break;
-    case '0': out += '\0'; break;
     case '\\': out += '\\'; break;
     case '"': out += '"'; break;
     case '\'': out += '\''; break;
+    case '0': case '1': case '2': case '3':
+    case '4': case '5': case '6': case '7': {
+      // One to three octal digits, as in C++ (\0 is the one-digit case).
+      int value = s[i] - '0';
+      for (int n = 1; n < 3 && i + 1 < end && s[i + 1] >= '0' && s[i + 1] <= '7'; ++n)
+        value = value * 8 + (s[++i] - '0');
+      if (value > 0xff)
+        return std::nullopt;
+      out += static_cast<char>(value);
+      break;
+    }
     case 'x': {
       int value = 0;
       std::size_t digits = 0;
