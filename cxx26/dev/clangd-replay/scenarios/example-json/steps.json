@@ -1,0 +1,37 @@
+[
+ {
+  "line": 1,
+  "col": 0,
+  "request": "textDocument/semanticTokens/full",
+  "legend": true,
+  "label": "semantic-tokens",
+  "pre": 4000,
+  "wait": 500
+ },
+ {
+  "line": 1,
+  "col": 0,
+  "diagnostics": "diagnostics",
+  "relatedInformation": true,
+  "pre": 300,
+  "wait": 300
+ },
+ {
+  "line": 7,
+  "col": 45,
+  "request": "textDocument/completion",
+  "match": "cert_",
+  "label": "completion-in-value",
+  "pre": 300,
+  "wait": 500
+ },
+ {
+  "line": 9,
+  "col": 17,
+  "request": "textDocument/completion",
+  "match": "",
+  "label": "completion-members",
+  "pre": 300,
+  "wait": 500
+ }
+]

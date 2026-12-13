@@ -49,6 +49,45 @@ def qty(count):
     ]) + "\n"
 
 
+def json(count):
+    """One json! with `count` scalar keys in three levels of nested objects
+    (a third of them at each level, mixing integers, doubles, strings, bools,
+    hyphenated keys and small arrays), and checks of a value at each level."""
+    per_level = max(count // 3, 1)
+
+    def level(depth):
+        members = []
+        for i in range(per_level):
+            if i % 5 == 0:
+                members.append('"k%d-%d": %d' % (depth, i, i))
+            elif i % 5 == 1:
+                members.append('"k%d_%d": "text%d"' % (depth, i, i))
+            elif i % 5 == 2:
+                members.append('"k%d_%d": %s' % (depth, i, '[%d, %d]' % (i, i + 1) if i % 10 == 2 else '"text%d"' % i))
+            elif i % 5 == 3:
+                members.append('"k%d_%d": %s' % (depth, i, "true" if i % 2 else "false"))
+            else:
+                members.append('"k%d_%d": %d.5' % (depth, i, i))
+        return members
+
+    inner = "{" + ", ".join(level(3)) + "}"
+    middle = "{" + ", ".join(level(2) + ['"level3": ' + inner]) + "}"
+    outer = "{" + ", ".join(level(1) + ['"level2": ' + middle]) + "}"
+    return "\n".join([
+        "#include <json.h>",
+        "#include <cstdint>",
+        "#include <string_view>",
+        "#include <type_traits>",
+        "",
+        "constexpr auto big = json!(" + outer + ");",
+        "static_assert(big.k1_0 == 0);",
+        "static_assert(big.level2.k2_0 == 0);",
+        "static_assert(big.level2.level3.k3_0 == 0);",
+        "static_assert(std::is_same_v<decltype(big.k1_1), std::string_view>);",
+        'static_assert(big.level2.level3.k3_1 == "text1");',
+    ]) + "\n"
+
+
 def main(argv):
     parser = argparse.ArgumentParser(
         description="Print a generated stress .cpp for an expression-macro example.")
@@ -58,11 +97,15 @@ def main(argv):
     p.add_argument("count", type=int)
     p = sub.add_parser("qty", help="a qty! of <count> terms of one dimension")
     p.add_argument("count", type=int)
+    p = sub.add_parser("json", help="a json! with <count> keys in three levels of objects")
+    p.add_argument("count", type=int)
     args = parser.parse_args(argv)
     if args.example == "bitflags":
         sys.stdout.write(bitflags(args.count))
     elif args.example == "qty":
         sys.stdout.write(qty(args.count))
+    elif args.example == "json":
+        sys.stdout.write(json(args.count))
     return 0
 
 
