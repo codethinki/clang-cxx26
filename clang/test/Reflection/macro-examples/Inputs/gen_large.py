@@ -145,6 +145,33 @@ def html(count):
     return "\n".join(out) + "\n"
 
 
+def format(count):
+    """One format! with `count` captures in one string (every tenth with a
+    width spec, every seventh one used twice), inside a constexpr function
+    over local variables, and a check of the string it makes against the
+    same text rendered here. Each value is one digit: libc++'s constexpr
+    std::format fails when its output is longer than 256 characters."""
+    fmt = []
+    expected = []
+    for i in range(count):
+        digit = i % 10
+        if i % 10 == 0:
+            fmt.append("{v%d:>2}" % i)
+            expected.append("%2d" % digit)
+        else:
+            fmt.append("{v%d}" % i)
+            expected.append("%d" % digit)
+        if i % 7 == 0:
+            fmt.append("{v%d}" % i)
+            expected.append("%d" % digit)
+    assert len("".join(expected)) < 256
+    out = ["#include <format.h>", "#include <string>", "", "constexpr std::string big() {"]
+    out += ["  int v%d = %d;" % (i, i % 10) for i in range(count)]
+    out += ['  return format!("%s");' % "".join(fmt), "}", ""]
+    out.append('static_assert(big() == "%s");' % "".join(expected))
+    return "\n".join(out) + "\n"
+
+
 def main(argv):
     parser = argparse.ArgumentParser(
         description="Print a generated stress .cpp for an expression-macro example.")
@@ -158,6 +185,8 @@ def main(argv):
     p.add_argument("count", type=int)
     p = sub.add_parser("html", help="an html! of <count> elements, depth 5, 50 holes")
     p.add_argument("count", type=int)
+    p = sub.add_parser("format", help="a format! with <count> captures in one string")
+    p.add_argument("count", type=int)
     args = parser.parse_args(argv)
     if args.example == "bitflags":
         sys.stdout.write(bitflags(args.count))
@@ -167,6 +196,8 @@ def main(argv):
         sys.stdout.write(json(args.count))
     elif args.example == "html":
         sys.stdout.write(html(args.count))
+    elif args.example == "format":
+        sys.stdout.write(format(args.count))
     return 0
 
 

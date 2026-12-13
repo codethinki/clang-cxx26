@@ -1,0 +1,24 @@
+# format!: a named argument's name is a parameter, as a declaration, in a plain
+# invocation, in one that has an unrelated error elsewhere, and inside a
+# preprocessor macro argument. (Without the role the name has no token at all.)
+semantic-tokens must-contain 5:52:4:parameter:declaration
+semantic-tokens must-contain 8:32:1:parameter:declaration
+semantic-tokens must-contain 10:34:1:parameter:declaration
+# The unmatched brace is reported at the string, with a fix; the valid line
+# with a named argument (kind) is silent: a named argument wins over a capture
+# of its name, and it is used.
+diagnostics must-contain Unmatched '{' in format string (fix available)
+diagnostics must-contain Positional argument is never used (fix available)
+diagnostics never-contain Use of undeclared identifier 'kind'
+diagnostics never-contain Named argument 'kind' is never used
+# The quick fix doubles the brace and replaces the whole string literal.
+quickfix-brace must-contain change '"a { b"' to '"a {{ b"'
+quickfix-brace must-contain 6:20-6:27=>"a {{ b"
+quickfix-brace never-contain {{{
+# Completing in an argument and in a named argument's expression: the user's
+# own tokens are injected, so C++ completion offers the variable; the macro
+# adds no candidate of its own.
+completion-in-arg must count edits= insertText=count kind=6 detail= documentation=
+completion-in-arg never-contain format_lib
+completion-in-named must count edits= insertText=count kind=6 detail= documentation=
+completion-in-named never-contain format_lib

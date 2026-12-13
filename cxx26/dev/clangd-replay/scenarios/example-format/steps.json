@@ -1,0 +1,45 @@
+[
+ {
+  "line": 1,
+  "col": 0,
+  "request": "textDocument/semanticTokens/full",
+  "legend": true,
+  "label": "semantic-tokens",
+  "pre": 4000,
+  "wait": 500
+ },
+ {
+  "line": 1,
+  "col": 0,
+  "diagnostics": "diagnostics",
+  "relatedInformation": true,
+  "pre": 300,
+  "wait": 300
+ },
+ {
+  "line": 6,
+  "col": 19,
+  "request": "textDocument/codeAction",
+  "label": "quickfix-brace",
+  "pre": 300,
+  "wait": 300
+ },
+ {
+  "line": 7,
+  "col": 32,
+  "request": "textDocument/completion",
+  "match": "",
+  "label": "completion-in-arg",
+  "pre": 300,
+  "wait": 500
+ },
+ {
+  "line": 8,
+  "col": 38,
+  "request": "textDocument/completion",
+  "match": "",
+  "label": "completion-in-named",
+  "pre": 300,
+  "wait": 500
+ }
+]
