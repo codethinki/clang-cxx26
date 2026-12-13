@@ -1,6 +1,6 @@
 # Expression-macro example suite and the remaining macro API (design)
 
-Status: awaiting owner approval (all open questions answered). Date: 2026-12-13. Follows epic #533
+Status: approved by the owner 2026-12-13. Date: 2026-12-13. Follows epic #533
 (closed 2026-11-18) and the two drafts in `cxx26/papers/`.
 
 ## Intent and why
