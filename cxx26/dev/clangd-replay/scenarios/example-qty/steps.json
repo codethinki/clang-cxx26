@@ -11,7 +11,7 @@
  {
   "hover": true,
   "line": 3,
-  "col": 30,
+  "col": 29,
   "label": "hover-km",
   "pre": 300,
   "wait": 500
@@ -26,7 +26,7 @@
  },
  {
   "line": 5,
-  "col": 33,
+  "col": 32,
   "request": "textDocument/completion",
   "match": "",
   "label": "completion-after-number",
@@ -35,7 +35,7 @@
  },
  {
   "line": 6,
-  "col": 33,
+  "col": 32,
   "request": "textDocument/completion",
   "match": "",
   "label": "completion-after-prefix",
@@ -44,7 +44,7 @@
  },
  {
   "line": 7,
-  "col": 33,
+  "col": 32,
   "request": "textDocument/completion",
   "match": "",
   "label": "completion-before-paren",

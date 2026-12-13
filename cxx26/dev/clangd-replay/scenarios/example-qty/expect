@@ -37,11 +37,11 @@ completion-after-prefix must km edits= insertText=km kind=12 detail=kilometre do
 completion-after-prefix must kg edits= insertText=kg kind=12 detail=kilogram documentation=The kilogram, the SI unit of mass.
 completion-after-prefix never auto edits= insertText=auto kind=14 detail= documentation=
 completion-after-prefix never-contain macro_kit
-# Today the cursor right before the closing ')' (qty!(3 |)) falls back to the
-# ordinary C++ completion: the units are not offered there (a clangd gap, in
-# the report). When it is fixed these two lines flip.
-completion-before-paren must-contain macro_kit
-completion-before-paren never-contain km edits=
+# The cursor right before the closing ')' (qty!(3 |)), where an editor that
+# pairs brackets puts it: the same units, and no ordinary C++ candidate.
+completion-before-paren must km edits= insertText=km kind=12 detail=kilometre documentation=The kilometre: 1000 metres.
+completion-before-paren must ms edits= insertText=ms kind=12 detail=millisecond documentation=The millisecond: 0.001 second.
+completion-before-paren never-contain macro_kit
 # A unit inside a preprocessor macro argument still gets its role, at the
 # spelled token.
 semantic-tokens must-contain 10:36:2:type

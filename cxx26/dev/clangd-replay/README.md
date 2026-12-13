@@ -22,11 +22,14 @@ own config to try the tree's clangd in the daily editor.
 
 `run-all.sh [clangd]` runs every `scenarios/<name>/` (`t.cpp`, `flags`, `steps.json`,
 `expect`) and checks that, at the step with a given `report` label, an item is (`must`)
-or is not (`never`) among the LSP items blink received. Hover steps use
-`{"hover":true,"line":N,"col":N,"label":"name"}`; line is 0-based, column is a
-0-based byte offset as in Neovim, and the captured response is checked with
-`must-contain`/`never-contain`. The step moves with normal-mode `G` and `|`, calls
-`vim.lsp.buf.hover()`, and captures its response callback. Every C++29
+or is not (`never`) among the LSP items blink received. In every step (request,
+hover, input), `line` is 1-based and `col` is a 0-based byte offset, as in Neovim
+(`nvim_win_set_cursor`): `"col": 5` puts the cursor before the line's sixth byte.
+Printed results (semantic tokens, diagnostics, edit ranges, locations) use 1-based
+`line:col`. Hover steps use `{"hover":true,"line":N,"col":N,"label":"name"}`, and the
+captured response is checked with `must-contain`/`never-contain`. The step moves with
+normal-mode `G` and `|`, calls `vim.lsp.buf.hover()`, and captures its response
+callback. Every C++29
 feature that adds completions ships one scenario directory (do expressions:
 `scenarios/do-expr`); the close-out gate runs the script against `build-llvm/bin/clangd`
 (done-checklist item 10, issue #359).

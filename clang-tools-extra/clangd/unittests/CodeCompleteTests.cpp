@@ -5110,7 +5110,7 @@ TEST(CompletionTest, MacroSuppliedRawArgument) {
 #include <__meta/token_locations.h>
 namespace mx = std::meta::__x;
 using std::meta::token_sequence;
-__macro html(token_sequence raw) {
+__macro html(token_sequence raw = @@{}) {
   for (std::meta::token t : raw)
     if (mx::__is_completion(t)) {
       (void)mx::__complete(t, "hx_alpha", "alpha",
@@ -5164,10 +5164,26 @@ int partial_value;
   // An empty prefix works the same way.
   EXPECT_THAT(Complete("void f() { html!(<div ^>); }"),
               ElementsAre(named("hx_alpha"), named("hx_beta")));
+  // The cursor right before the invocation's ')', where an editor that pairs
+  // brackets puts it: after a space, after an identifier prefix, and in an
+  // empty invocation. Only the macro's candidates, no ordinary C++ item.
+  for (llvm::StringRef Tail : {"void f() { html!(a ^); }",
+                               "void f() { html!(x^); }",
+                               "void f() { html!(^); }"}) {
+    SCOPED_TRACE(Tail);
+    auto BeforeParen = Complete(Tail);
+    EXPECT_THAT(BeforeParen, ElementsAre(named("hx_alpha"), named("hx_beta")));
+    EXPECT_THAT(BeforeParen, Not(Contains(named("int"))));
+  }
   // A macro that injects the cursor keeps ordinary candidates and adds its own.
   auto Injected = Complete("int g() { return identity!(part^); }");
   EXPECT_THAT(Injected, Contains(named("hx_injected")));
   EXPECT_THAT(Injected, Contains(named("partial_value")));
+  // The same right before ')' with a local variable.
+  auto InjectedLocal =
+      Complete("int g() { int local_value = 0; return identity!(local_va^); }");
+  EXPECT_THAT(InjectedLocal, Contains(named("local_value")));
+  EXPECT_THAT(InjectedLocal, Contains(named("hx_injected")));
   // A failed expansion leaks no candidate.
   EXPECT_THAT(Complete("int h() { return failing!(hx_l^); }"),
               Not(Contains(named("hx_leak"))));
