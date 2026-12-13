@@ -29,6 +29,26 @@ def bitflags(count):
     return "\n".join(out) + "\n"
 
 
+def qty(count):
+    """One qty! of `count` terms, all lengths, in a mix of units, and a check
+    of its value against the same left-to-right sum in metres computed here."""
+    units = [("km", 1000.0), ("m", 1.0), ("cm", 0.01), ("mm", 0.001)]
+    terms = []
+    total = 0.0
+    for i in range(count):
+        name, scale = units[i % len(units)]
+        terms.append("%d %s" % (i + 1, name))
+        total += (i + 1) * scale
+    return "\n".join([
+        "#include <qty.h>",
+        "#include <type_traits>",
+        "",
+        "constexpr auto big = qty!(" + " + ".join(terms) + ");",
+        "static_assert(std::is_same_v<decltype(big), const units::quantity<units::dim<1, 0, 0>>>);",
+        "static_assert(big.value == %r);" % total,
+    ]) + "\n"
+
+
 def main(argv):
     parser = argparse.ArgumentParser(
         description="Print a generated stress .cpp for an expression-macro example.")
@@ -36,9 +56,13 @@ def main(argv):
     sub.required = True
     p = sub.add_parser("bitflags", help="a bitflags! with <count> single-bit flags")
     p.add_argument("count", type=int)
+    p = sub.add_parser("qty", help="a qty! of <count> terms of one dimension")
+    p.add_argument("count", type=int)
     args = parser.parse_args(argv)
     if args.example == "bitflags":
         sys.stdout.write(bitflags(args.count))
+    elif args.example == "qty":
+        sys.stdout.write(qty(args.count))
     return 0
 
 

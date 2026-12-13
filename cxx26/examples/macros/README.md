@@ -19,6 +19,7 @@ is committed.
 | Macro | Modelled on | Produces | Demo command |
 | --- | --- | --- | --- |
 | `bitflags!` | Rust `bitflags!` | a flag-set struct with `\| & ^ ~`, `contains`, constants and a `std::formatter` (`bitflags.h`) | `demo_bitflags` |
+| `qty!` | `mp-units` / `std::chrono` literals | a `units::quantity<units::dim<L,M,T>>` whose value is computed in SI by the macro, with unit hover and completion (`qty.h`) | `demo_qty` |
 | (the rest are added as each example lands) | | | |
 
 `demo/hello_kit.cpp` is the smoke test of `macro_kit`.

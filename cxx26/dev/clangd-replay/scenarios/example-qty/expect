@@ -1,0 +1,44 @@
+# qty!: a unit is a type and each operator an operator, in a valid invocation
+# (the anchor would colour a unit as the variable it names without the role).
+semantic-tokens must-contain 3:30:2:type
+semantic-tokens must-contain 3:33:1:operator
+semantic-tokens must-contain 3:39:1:type
+semantic-tokens must-contain 4:34:1:type
+semantic-tokens must-contain 4:35:1:operator
+semantic-tokens must-contain 4:36:1:type
+semantic-tokens must-contain 4:37:1:operator
+semantic-tokens never-contain 3:30:2:variable
+semantic-tokens never-contain 4:36:1:variable
+# An invocation with an error gets no roles (today): its units stay unknown.
+semantic-tokens must-contain 8:31:2:unknown:dependentName
+semantic-tokens never-contain 8:31:2:type
+# Hover on a unit of a valid invocation shows the unit's documentation, though
+# another invocation in the file is wrong.
+hover-km must-contain variable `km`
+hover-km must-contain Type: `const unit`
+hover-km must-contain The kilometre: 1000 metres.
+hover-km never-contain The metre
+# The mid-typing 'k' and the mixed-dimension sum are reported where they are,
+# the sum with its two related notes.
+diagnostics must-contain Unknown unit 'k'; did you mean 'm'? (fix available)
+diagnostics must-contain Cannot add length and time [related: '3 km' is length] [related: '2 s' is time]
+diagnostics never-contain did not produce a token sequence
+diagnostics never-contain Cannot subtract
+# Completing after 'qty!(3 ': every unit, as a value with name and doc, and
+# none of the ordinary C++ candidates.
+completion-after-number must m edits= insertText=m kind=12 detail=metre documentation=The metre, the SI unit of length.
+completion-after-number must km edits= insertText=km kind=12 detail=kilometre documentation=The kilometre: 1000 metres.
+completion-after-number must ms edits= insertText=ms kind=12 detail=millisecond documentation=The millisecond: 0.001 second.
+completion-after-number must Hz edits= insertText=Hz kind=12 detail=hertz documentation=The hertz, the SI unit of frequency: 1 / s.
+completion-after-number never auto edits= insertText=auto kind=14 detail= documentation=
+completion-after-number never-contain macro_kit
+# Completing 'qty!(3 k': the same candidates, the editor filters by 'k'.
+completion-after-prefix must km edits= insertText=km kind=12 detail=kilometre documentation=The kilometre: 1000 metres.
+completion-after-prefix must kg edits= insertText=kg kind=12 detail=kilogram documentation=The kilogram, the SI unit of mass.
+completion-after-prefix never auto edits= insertText=auto kind=14 detail= documentation=
+completion-after-prefix never-contain macro_kit
+# Today the cursor right before the closing ')' (qty!(3 |)) falls back to the
+# ordinary C++ completion: the units are not offered there (a clangd gap, in
+# the report). When it is fixed these two lines flip.
+completion-before-paren must-contain macro_kit
+completion-before-paren never-contain km edits=

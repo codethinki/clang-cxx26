@@ -44,3 +44,4 @@ endfunction()
 
 add_macro_example(hello_kit)
 add_macro_example(bitflags)
+add_macro_example(qty)
