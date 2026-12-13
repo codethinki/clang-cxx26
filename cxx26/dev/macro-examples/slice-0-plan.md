@@ -10,10 +10,12 @@
 
 **Spec:** `cxx26/dev/macro-examples/macro-examples-design.md` (approved 2026-12-13). Slices 1-6 get their own plans after this slice's gap list exists.
 
+**Issues:** epic #565; slice 0 #564 (this plan); slice 1 #558 (K1, K2, K11), slice 2 #559 (K3, K8, K9, K10), slice 3 #560 (K4), slice 4 #561 (K5, K6), slice 5 #562 (K7), slice 6 #563 (papers). In the steps, "the slice-0 issue" is #564 and a K item's slice issue is the one listed here.
+
 ## Global Constraints
 
 - C++29 only. Every test is `-std=c++29`; libc++ tests live under `libcxx/test/std/experimental/token-injection/` whose `lit.local.cfg` already skips other modes.
-- Examples are user code in the global namespace. Macros are global (`html`, `format`, `println`, `sql`, `regex`, `json`, `bitflags`, `grammar`, `qty`, `args`, `tr`, `tex`). Support namespaces: `html_lib`, `sql_lib`, `json_lib`, `regex_lib`, `grammar_lib`, `units`, `i18n`, shared helpers `macro_kit`. Nothing in `std`; no reserved names in example code.
+- Examples are user code in the global namespace. Macros are global (`html`, `format`, `println`, `sql`, `regex`, `json`, `bitflags`, `grammar`, `qty`, `args`, `tr`, `tex`). Support namespaces: `html_lib`, `sql_lib`, `json_lib`, `regex_lib`, `units`, `i18n`, shared helpers `macro_kit`. Nothing in `std`; no reserved names in example code.
 - The fork API is used only through `#include <__meta/token_locations.h>` and `namespace mx = std::meta::__x;`. No new `__x` names in this slice.
 - Completion practice: when `macro_kit::completing(ts)` is true the macro reports no `mx::__error`, treats unfinished DSL constructs as closed, and injects the C++ piece that contains the completion token.
 - An input with no token to point at (an empty invocation) is reported with `std::constexpr_error_str` at the invocation, unless the empty input has a valid result (stated per example).
@@ -30,6 +32,18 @@
 - Role kind numbers in `-Rmacro-role` output (`remark: macro role kind=K modifiers=M expansion=E`): variable 0, parameter 2, field 6, class_ 8, enum_constant 11, type 13, namespace_ 14, macro 18, operator_ 20, bracket 21. Modifier bits: declaration 1, readonly 16. Completion kinds (`remark: macro completion kind=K label=L insert=I`): text 0, method 1, property 2, class_ 3, field 4, variable 5, keyword 6, value 7. Slice 0 uses only the kinds that exist; K1's new kinds (string, keyword, number, regexp, decorator, event) are slice 1.
 - Expansion checks: `-Xclang -ast-print` prints an invocation unexpanded (`twice!(^^{ n + 1 })`, probe 2026-12-13); use `-Xclang -ast-dump -Xclang -ast-dump-filter=<function>`, where the expansion is the last child of `CXXMacroInvocationExpr`.
 - Braces, brackets and parentheses must balance inside an invocation: the compiler rejects `tex!(\sqrt{2)` with "expected '}'" before the macro runs (probe 2026-12-13). No example reports unbalanced brackets itself.
+
+## Deviations from the design
+
+Probes and planning on 2026-12-13 changed these; an executor reading both documents follows the plan:
+
+- Expansion checks use `-ast-dump` with a filter, not `-ast-print` (which prints the invocation unexpanded).
+- `tex!`: unbalanced braces are the compiler's error before the macro runs, so the design's "note at the opening brace" is out of reach.
+- `sql!`: no joins in the subset, so no "ambiguous column" error (plan call).
+- `grammar!`: a sequence is a `std::tuple` inside the rule's struct, and a reference is `std::unique_ptr` exactly when it closes a cycle (plan call within the design's "indirection where a rule reaches itself").
+- `args!`: `parse` throws `std::runtime_error` on a Lyra failure (the design shows only the success path).
+- Evidence: per-example ClangdTests start in slice 1 (slice 0 changes no clangd code); the large-input replay stands in for the 2026-10 stress harness, which no longer exists.
+- Issues carry labels `cxx29` (and `tracking` on the epic) but no milestone: milestone 13 (P4380) is closed, and epic #533 had none.
 
 ## Review Focus
 
@@ -160,7 +174,7 @@ specifics (interfaces, cases, messages, completion, roles, replay, size, gaps).
 - [ ] **D. Run them** - PASS (clang lit and libc++ commands from Global Constraints).
 - [ ] **E. Replay scenario** `cxx26/dev/clangd-replay/scenarios/example-<name>/`: semantic tokens (`textDocument/semanticTokens/full`, `"legend": true`), the completion points (blink items), and diagnostics, with the **replay** expectations; every `never-contain` paired with a `must-contain` on the same step. Run the replay command - the scenario PASSes, no FAIL.
 - [ ] **F. Demo** `cxx26/examples/macros/demo/<name>.cpp` printing the result; add `add_macro_example(<name>)`; run the examples-build command - PASS.
-- [ ] **G. Gaps.** For each **gaps** item (and anything else today's API cannot do): if a K item covers it, `gh issue comment <that K item's slice issue> -R spwn02/clang-cxx26` confirming it with example, input, what happens today; otherwise file a new issue (label `cxx29`, same milestone) and link it from the epic. Note each on the slice-0 issue.
+- [ ] **G. Gaps.** For each **gaps** item (and anything else today's API cannot do): if a K item covers it, `gh issue comment <that K item's slice issue> -R spwn02/clang-cxx26` confirming it with example, input, what happens today; otherwise file a new issue (label `cxx29`, no milestone, as epic #533) and link it from the epic. Note each on the slice-0 issue.
 - [ ] **H. Commit** `[examples] <name>!: <one line>`; update the README row.
 
 ---
@@ -412,7 +426,7 @@ Plan call: the subset has one table per query (no joins), so the design's "ambig
 
 ### Task 11: `regex!`
 
-**Interfaces:** `__macro regex(std::meta::token_sequence ts)` taking one narrow string literal (raw allowed). Subset: literals, `.`, `[...]`/`[^...]` with ranges, `\d \w \s \D \W \S`, escaped metacharacters, `( )`, `(?<name> )`, `(?: )`, `|`, `* + ? {n} {n,} {n,m}` (greedy), `^ $`, `\k<name>`. Output: an object of a type generated for the invocation with `std::optional<R> match(std::string_view) const` (whole input) and `std::optional<R> search(std::string_view) const` (first match), `R` a struct with `std::string_view whole` and one `std::string_view` per named group (empty if the group did not take part). The matcher is generated C++ for this pattern (backtracking where needed); no pattern string is interpreted at run time.
+**Interfaces:** `__macro regex(std::meta::token_sequence ts)` taking one narrow string literal (raw allowed). Support namespace `regex_lib`: `constexpr bool is_digit(char)`, `is_word(char)` (`[A-Za-z0-9_]`), `is_space(char)` (` \t\n\r\f\v`), the class tests the generated matchers call. Subset: literals, `.`, `[...]`/`[^...]` with ranges, `\d \w \s \D \W \S`, escaped metacharacters, `( )`, `(?<name> )`, `(?: )`, `|`, `* + ? {n} {n,} {n,m}` (greedy), `^ $`, `\k<name>`. Output: an object of a type generated for the invocation with `std::optional<R> match(std::string_view) const` (whole input) and `std::optional<R> search(std::string_view) const` (first match), `R` a struct with `std::string_view whole` and one `std::string_view` per named group (empty if the group did not take part). The matcher is generated C++ for this pattern (backtracking where needed); no pattern string is interpreted at run time.
 
 **Run cases:** for each pattern and input below, `regex!(P).match(s).has_value()` and every named group equal the result of `std::regex_match` with `std::regex(Q, std::regex::ECMAScript)`, where `Q` is `P` with `(?<name>` written `(` and `\k<name>` written `\N` (libc++'s ECMAScript grammar has no named groups; groups compared by index). Pairs `P` / `Q`: `R"((?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2}))"` / `R"((\d{4})-(\d{2})-(\d{2}))"`; `R"((?<x>a+)-\k<x>)"` / `R"((a+)-\1)"`; and `"a(b|c)*d"`, `R"(^\w+@\w+\.com$)"`, `"[^0-9]{2,3}"` unchanged; inputs `"2026-12-13"`, `"abcbd"`, `"ad"`, `"a@b.com"`, `"aa-aa"`, `"aa-a"`, `"xyz"`, `"x1"`, `""`. Plus `regex!(R"((?<year>\d{4}))").search("in 2026!")->year == "2026"`; `regex!("")` matches `""`; `regex!()` is the invocation error `regex! expects a pattern string`.
 
