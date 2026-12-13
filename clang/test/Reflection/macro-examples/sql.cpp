@@ -1,0 +1,263 @@
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -Xclang -verify %s
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG_MORE -ferror-limit=0 -Xclang -verify %s
+// RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -fdiagnostics-parseable-fixits %s 2>&1 | FileCheck %s --check-prefix=FIXIT
+// RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -fdiagnostics-print-source-range-info %s 2>&1 | FileCheck %s --check-prefix=WHERE
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_VALID -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=ROLE
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_VALID -Xclang -ast-dump -Xclang -ast-dump-filter=first_query %s 2>&1 | FileCheck %s --check-prefix=AST
+// RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_FAIL -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=FAILROLE --implicit-check-not='remark: macro role'
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE_SELECT -Rmacro-role -Xclang -code-completion-at=%s:99:38 -o - %s 2>&1 | FileCheck %s --check-prefix=SELECT --implicit-check-not='label=total' --implicit-check-not='label=id' --implicit-check-not='error:'
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE_QUALIFIED -Rmacro-role -Xclang -code-completion-at=%s:103:40 -o - %s 2>&1 | FileCheck %s --check-prefix=QUALIFIED --implicit-check-not='label=total' --implicit-check-not='label=id' --implicit-check-not='error:'
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE_TABLE -Rmacro-role -Xclang -code-completion-at=%s:107:46 -o - %s 2>&1 | FileCheck %s --check-prefix=TABLE --implicit-check-not='label=name' --implicit-check-not='label=WHERE' --implicit-check-not='error:'
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE_CLAUSE -Rmacro-role -Xclang -code-completion-at=%s:111:55 -o - %s 2>&1 | FileCheck %s --check-prefix=CLAUSE --implicit-check-not='label=users' --implicit-check-not='label=name' --implicit-check-not='label=AS' --implicit-check-not='error:'
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE_WHERE -Rmacro-role -Xclang -code-completion-at=%s:115:59 -o - %s 2>&1 | FileCheck %s --check-prefix=WHERE_COLUMN --implicit-check-not='label=total' --implicit-check-not='label=WHERE' --implicit-check-not='error:'
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE_ORDER -Rmacro-role -Xclang -code-completion-at=%s:119:62 -o - %s 2>&1 | FileCheck %s --check-prefix=ORDER --implicit-check-not='label=total' --implicit-check-not='error:'
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE_PARAM -Rmacro-role -Xclang -code-completion-at=%s:123:71 -o - %s 2>&1 | FileCheck %s --check-prefix=PARAM --implicit-check-not='macro completion' --implicit-check-not='error:'
+// RUN: %python %S/Inputs/gen_large.py sql 100 > %t.cpp
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wall -Wextra -Werror %t.cpp
+
+// sql! (cxx26/examples/macros/include/sql.h): diagnostics and their fix-its,
+// token roles, the shape of the expansion, completion of columns, tables and
+// keywords, and a large input.
+
+#include <sql.h>
+
+#include <string>
+
+namespace shop {
+struct users {
+  std::string name;
+  int age;
+  std::string email;
+};
+struct orders {
+  int id;
+  std::string user;
+  double total;
+};
+} // namespace shop
+
+int min_age = 18;
+
+#if defined(CASE_DIAG)
+
+auto unknown_table = sql!<^^shop>(SELECT name FROM user); // expected-error {{unknown table 'user'; did you mean 'users'?}}
+auto unknown_column = sql!<^^shop>(SELECT agee FROM users); // expected-error {{unknown column 'agee' in 'users'; did you mean 'age'?}}
+auto unknown_alias = sql!<^^shop>(SELECT v.name FROM users AS u); // expected-error {{unknown alias 'v'}}
+auto mismatch = sql!<^^shop>(SELECT name FROM users WHERE age = "x"); // expected-error {{cannot compare column 'age' of type 'int' with a string literal}} expected-note {{column 'age' declared as 'int'}}
+auto no_from = sql!<^^shop>(SELECT name users); // expected-error {{expected FROM clause}}
+auto empty = sql!<^^shop>(); // expected-error {{expression macro 'sql<^^(namespace)>' reported an error}} expected-note@*:* {{constexpr message with tag 'sql': sql! expects a query}} expected-note@*:* 2 {{in call to}}
+
+#elif defined(CASE_DIAG_MORE)
+
+// More shapes of the same errors, and the other syntax errors.
+auto number_vs_string = sql!<^^shop>(SELECT id FROM orders WHERE user = 5); // expected-error {{cannot compare column 'user' of type 'std::string' with a number}} expected-note {{column 'user' declared as 'std::string'}}
+auto literal_left = sql!<^^shop>(SELECT id FROM orders WHERE "x" = id); // expected-error {{cannot compare column 'id' of type 'int' with a string literal}} expected-note {{column 'id' declared as 'int'}}
+auto two_literals = sql!<^^shop>(SELECT id FROM orders WHERE 1 = "a"); // expected-error {{cannot compare a number with a string literal}}
+auto far_column = sql!<^^shop>(SELECT zzz FROM users); // expected-error {{unknown column 'zzz' in 'users'}}
+auto far_table = sql!<^^shop>(SELECT name FROM customers); // expected-error {{unknown table 'customers'}}
+auto two_columns = sql!<^^shop>(SELECT agee, nam FROM users); // expected-error {{unknown column 'agee' in 'users'; did you mean 'age'?}} expected-error {{unknown column 'nam' in 'users'; did you mean 'name'?}}
+auto where_column = sql!<^^shop>(SELECT name FROM users WHERE agee > 1 AND emial = "x"); // expected-error {{unknown column 'agee' in 'users'; did you mean 'age'?}} expected-error {{unknown column 'emial' in 'users'; did you mean 'email'?}}
+auto order_column = sql!<^^shop>(SELECT name FROM users ORDER BY agee); // expected-error {{unknown column 'agee' in 'users'; did you mean 'age'?}}
+auto where_alias = sql!<^^shop>(SELECT name FROM users AS u WHERE v.age = 1); // expected-error {{unknown alias 'v'}}
+auto table_for_alias = sql!<^^shop>(SELECT users.name FROM users AS u); // expected-error {{unknown alias 'users'}}
+auto alias_without_as = sql!<^^shop>(SELECT u.name FROM users); // expected-error {{unknown alias 'u'}}
+auto single_quotes = sql!<^^shop>(SELECT name FROM users WHERE name = 'root'); // expected-error {{string literals use double quotes}}
+auto no_select = sql!<^^shop>(name FROM users); // expected-error {{expected SELECT}}
+auto no_column = sql!<^^shop>(SELECT FROM users); // expected-error {{expected a column name or '*'}}
+auto trailing_comma = sql!<^^shop>(SELECT name, FROM users); // expected-error {{expected a column name}}
+auto no_table = sql!<^^shop>(SELECT name FROM); // expected-error {{expected a table name}}
+auto no_alias = sql!<^^shop>(SELECT name FROM users AS); // expected-error {{expected an alias name}}
+auto no_operator = sql!<^^shop>(SELECT name FROM users WHERE age 5); // expected-error {{expected a comparison operator}}
+auto no_operand = sql!<^^shop>(SELECT name FROM users WHERE age =); // expected-error {{expected a column, a literal or '{expression}'}}
+auto empty_param = sql!<^^shop>(SELECT name FROM users WHERE age = {}); // expected-error {{expected an expression in '{}'}}
+auto no_by = sql!<^^shop>(SELECT name FROM users ORDER age); // expected-error {{expected BY}}
+auto trailing = sql!<^^shop>(SELECT name FROM users foo); // expected-error {{unexpected 'foo'}}
+auto bad_number = sql!<^^shop>(SELECT name FROM users WHERE age = 0x1g); // expected-error {{invalid number '0x1g'}}
+auto glued = sql!<^^shop>(SELECT name FROM users WHERE age < > 5); // expected-error {{expected a column, a literal or '{expression}'}}
+auto select_star_columns = sql!<^^shop>(SELECT *, name FROM users); // expected-error {{expected FROM clause}}
+// An error in a hole's C++ is the compiler's own.
+auto hole_error = sql!<^^shop>(SELECT name FROM users WHERE age = {no_such_variable}); // expected-error {{use of undeclared identifier 'no_such_variable'}}
+
+#elif defined(CASE_VALID)
+
+auto first_query() {
+  return sql!<^^shop>(SELECT u.name, u.age FROM users AS u WHERE u.age > {min_age} AND u.name <> "root");
+}
+auto everything() {
+  return sql!<^^shop>(select * from orders where not id = 1 or total >= 2.5 and user <> "x" order by total desc);
+}
+#define ID(x) (x)
+auto wrapped() { return ID(sql!<^^shop>(SELECT id FROM orders ORDER BY id)); }
+
+#elif defined(CASE_FAIL)
+
+// The macro reports an error.
+auto failed = sql!<^^shop>(SELECT name FROM user);
+
+#elif defined(CASE_COMPLETE_SELECT)
+
+auto in_select = sql!<^^shop>(SELECT  FROM users);
+
+#elif defined(CASE_COMPLETE_QUALIFIED)
+
+auto qualified = sql!<^^shop>(SELECT u. FROM users AS u);
+
+#elif defined(CASE_COMPLETE_TABLE)
+
+auto in_from = sql!<^^shop>(SELECT name FROM );
+
+#elif defined(CASE_COMPLETE_CLAUSE)
+
+auto after_from = sql!<^^shop>(SELECT name FROM users );
+
+#elif defined(CASE_COMPLETE_WHERE)
+
+auto in_where = sql!<^^shop>(SELECT name FROM users WHERE );
+
+#elif defined(CASE_COMPLETE_ORDER)
+
+auto in_order = sql!<^^shop>(SELECT name FROM users ORDER BY );
+
+#elif defined(CASE_COMPLETE_PARAM)
+
+auto in_param = sql!<^^shop>(SELECT name FROM users WHERE age > {min_a});
+
+#endif
+
+// Where the diagnostics are: each at the token at fault, the type mismatch at
+// the literal with its note at the column's own token in the query (the
+// declaration in C++ cannot be pointed at), the missing FROM at the table
+// name.
+// WHERE: sql.cpp:43:52: error: unknown table 'user'; did you mean 'users'?
+// WHERE: sql.cpp:44:43: error: unknown column 'agee' in 'users'; did you mean 'age'?
+// WHERE: sql.cpp:45:42: error: unknown alias 'v'
+// WHERE: sql.cpp:46:65: error: cannot compare column 'age' of type 'int' with a string literal
+// WHERE: sql.cpp:46:59: note: column 'age' declared as 'int'
+// WHERE: sql.cpp:47:41: error: expected FROM clause
+
+// The fix-its: replace the name by the near one, replace the alias by the
+// declared one, insert " FROM" after the last token of the select list (so
+// the query reads SELECT name FROM users). The type mismatch and the empty
+// query have none.
+// FIXIT: sql.cpp:43:52: error: unknown table 'user'; did you mean 'users'?
+// FIXIT: fix-it:"{{.*}}sql.cpp":{43:52-43:56}:"users"
+// FIXIT: sql.cpp:44:43: error: unknown column 'agee' in 'users'; did you mean 'age'?
+// FIXIT: fix-it:"{{.*}}sql.cpp":{44:43-44:47}:"age"
+// FIXIT: sql.cpp:45:42: error: unknown alias 'v'
+// FIXIT: fix-it:"{{.*}}sql.cpp":{45:42-45:43}:"u"
+// FIXIT-NOT: fix-it:
+// FIXIT: sql.cpp:47:41: error: expected FROM clause
+// FIXIT: fix-it:"{{.*}}sql.cpp":{47:40-47:40}:" FROM"
+
+// Roles of the first query (line 84): keywords are macro (18), the table is
+// a class (8), the alias a variable (0, declared where `AS u` names it), each
+// column a field (6). The order they are set in is the order of the parse,
+// not of the text (the select list is resolved once its table is known).
+// ROLE-DAG: sql.cpp:84:23: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:84:30: remark: macro role kind=0 modifiers=0
+// ROLE-DAG: sql.cpp:84:32: remark: macro role kind=6 modifiers=0
+// ROLE-DAG: sql.cpp:84:38: remark: macro role kind=0 modifiers=0
+// ROLE-DAG: sql.cpp:84:40: remark: macro role kind=6 modifiers=0
+// ROLE-DAG: sql.cpp:84:44: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:84:49: remark: macro role kind=8 modifiers=0
+// ROLE-DAG: sql.cpp:84:55: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:84:58: remark: macro role kind=0 modifiers=1
+// ROLE-DAG: sql.cpp:84:60: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:84:66: remark: macro role kind=0 modifiers=0
+// ROLE-DAG: sql.cpp:84:68: remark: macro role kind=6 modifiers=0
+// ROLE-DAG: sql.cpp:84:84: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:84:88: remark: macro role kind=0 modifiers=0
+// ROLE-DAG: sql.cpp:84:90: remark: macro role kind=6 modifiers=0
+// The lower-case query (line 87): `or`, `and` and `not` are C++ alternative
+// tokens, and are keywords all the same; `*` and the operators get no role.
+// ROLE-DAG: sql.cpp:87:23: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:87:32: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:87:37: remark: macro role kind=8 modifiers=0
+// ROLE-DAG: sql.cpp:87:44: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:87:50: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:87:54: remark: macro role kind=6 modifiers=0
+// ROLE-DAG: sql.cpp:87:61: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:87:64: remark: macro role kind=6 modifiers=0
+// ROLE-DAG: sql.cpp:87:77: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:87:81: remark: macro role kind=6 modifiers=0
+// ROLE-DAG: sql.cpp:87:93: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:87:99: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:87:102: remark: macro role kind=6 modifiers=0
+// ROLE-DAG: sql.cpp:87:108: remark: macro role kind=18 modifiers=0
+// An invocation inside a preprocessor macro argument still gets its roles
+// (line 90: SELECT, FROM, the table, the column, ORDER, BY).
+// ROLE-DAG: sql.cpp:90:41: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:90:48: remark: macro role kind=6 modifiers=0
+// ROLE-DAG: sql.cpp:90:51: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:90:56: remark: macro role kind=8 modifiers=0
+// ROLE-DAG: sql.cpp:90:63: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:90:69: remark: macro role kind=18 modifiers=0
+// ROLE-DAG: sql.cpp:90:72: remark: macro role kind=6 modifiers=0
+
+// The expansion of the first query: a do expression that declares a variable
+// for the parameter (initialized from the user's own expression), anchors the
+// table and the columns (each ends at the user's token), and returns the
+// query, built from make_select with the value of each node deduced from its
+// operands; the literal "root" is the user's token.
+// AST: CXXMacroInvocationExpr {{.*}} 'select<sql_lib::columns<&shop::users::name, &shop::users::age>, sql_lib::from<shop::users>, sql_lib::where<
+// AST: DoExpr
+// AST: VarDecl {{.*}} used sql_param_0 'int' cinit
+// AST: DeclRefExpr {{.*}}sql.cpp:84:75> 'int' lvalue Var {{.*}} 'min_age' 'int'
+// AST: UnaryExprOrTypeTraitExpr {{.*}} sizeof '[: splice :]::users'
+// AST: UnaryOperator
+// AST: DeclRefExpr {{.*}}sql.cpp:84:32>
+// AST: UnaryOperator
+// AST: DeclRefExpr {{.*}}sql.cpp:84:40>
+// AST: UnaryOperator
+// AST: DeclRefExpr {{.*}}sql.cpp:84:68>
+// AST: UnaryOperator
+// AST: DeclRefExpr {{.*}}sql.cpp:84:90>
+// AST: DoReturnStmt
+// AST: CallExpr {{.*}} 'select<
+// AST: CXXFunctionalCastExpr {{.*}} '::sql_lib::where<sql_lib::and_<sql_lib::gt<sql_lib::col<&shop::users::age>, sql_lib::param<int>>, sql_lib::ne<
+// AST: CXXFunctionalCastExpr {{.*}} '::sql_lib::and_<
+// AST: CXXFunctionalCastExpr {{.*}} '::sql_lib::gt<
+// AST: CXXFunctionalCastExpr {{.*}} '::sql_lib::param<decltype(sql_param_0)>':'sql_lib::param<int>'
+// AST: CXXFunctionalCastExpr {{.*}} '::sql_lib::ne<
+// AST: CXXFunctionalCastExpr {{.*}} '::sql_lib::lit< ::std::string_view>':'sql_lib::lit<std::string_view>'
+// AST: StringLiteral {{.*}}<col:98> 'const char[5]' lvalue "root"
+
+// The macro reports an error: today none of the roles it set survive (the
+// failed expansion drops them), so the invocation loses its colours. (The
+// query sets the role of SELECT before it fails; the check is over the whole
+// output, whichever side of the error the remarks would print on.)
+// FAILROLE: sql.cpp:95:45: error: unknown table 'user'; did you mean 'users'?
+
+// Completing at the column of the select list or after `u.`: the columns of
+// the table named after the cursor (field, with the type), and no column of
+// the other table (orders: id, total).
+// SELECT: remark: macro completion kind=4 label=name insert=name detail=std::string documentation=A column of users
+// SELECT: remark: macro completion kind=4 label=age insert=age detail=int documentation=A column of users
+// SELECT: remark: macro completion kind=4 label=email insert=email detail=std::string documentation=A column of users
+// QUALIFIED: remark: macro completion kind=4 label=name insert=name detail=std::string documentation=A column of users
+// QUALIFIED: remark: macro completion kind=4 label=age insert=age detail=int documentation=A column of users
+// QUALIFIED: remark: macro completion kind=4 label=email insert=email detail=std::string documentation=A column of users
+
+// Completing a table: every class of the namespace, as a class (3), and no
+// column or keyword.
+// TABLE: remark: macro completion kind=3 label=users insert=users detail=table
+// TABLE: remark: macro completion kind=3 label=orders insert=orders detail=table
+
+// After a complete FROM clause: the keywords that can follow, no table and no
+// column.
+// CLAUSE: remark: macro completion kind=6 label=WHERE insert=WHERE detail=keyword
+// CLAUSE: remark: macro completion kind=6 label=ORDER insert=ORDER detail=keyword
+
+// Where an operand goes (after WHERE, after BY): the columns again.
+// WHERE_COLUMN: remark: macro completion kind=4 label=name insert=name detail=std::string documentation=A column of users
+// WHERE_COLUMN: remark: macro completion kind=4 label=age insert=age detail=int documentation=A column of users
+// WHERE_COLUMN: remark: macro completion kind=4 label=email insert=email detail=std::string documentation=A column of users
+// ORDER: remark: macro completion kind=4 label=name insert=name detail=std::string documentation=A column of users
+// ORDER: remark: macro completion kind=4 label=age insert=age detail=int documentation=A column of users
+// ORDER: remark: macro completion kind=4 label=email insert=email detail=std::string documentation=A column of users
+
+// Inside a `{expression}`: the user's tokens are injected, so ordinary C++
+// completion offers the variable, and the macro offers no candidate of its
+// own; the unfinished query is no error (the checks over the whole output
+// come first: the diagnostics print before the COMPLETION line).
+// PARAM: COMPLETION: min_age : [#int#]min_age

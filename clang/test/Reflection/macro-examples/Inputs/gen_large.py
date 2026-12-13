@@ -241,6 +241,67 @@ def tex(count):
     return "\n".join(out) + "\n"
 
 
+def sql(count):
+    """One sql! with a WHERE clause of `count` comparisons (groups of ten
+    joined by AND, the groups by OR; every fifth comparison is negated, every
+    fourth a `{parameter}`, and the literals are integers, doubles and
+    strings), over three constant rows, and a check of the rows it selects
+    against the same predicate evaluated here."""
+    import operator
+    ops = [("=", operator.eq), ("<>", operator.ne), ("<", operator.lt),
+           ("<=", operator.le), (">", operator.gt), (">=", operator.ge)]
+    rows = [(1, 0.5, "x", 3), (50, 10.5, "y", 7), (100, 99.5, "z", 11)]
+    names = ["a", "b", "s", "c"]
+    limit = 7  # the value of the parameter `lim`
+    comparisons = []
+    for k in range(count):
+        # Group g is made true for row g % 2 (every comparison in it is chosen
+        # to hold there), so the OR over the groups selects rows 0 and 1.
+        target = rows[(k // 10) % 2]
+        column = k % 4
+        negated = k % 5 == 4
+        if column == 0:
+            candidates = [(v, "%d" % v) for v in (0, 1, 2, 49, 50, 51, 99, 100, 101)]
+        elif column == 1:
+            candidates = [(v, "%r" % v) for v in (0.25, 0.5, 10.0, 10.5, 99.0, 99.5)]
+        elif column == 2:
+            candidates = [(v, '"%s"' % v) for v in ("x", "y", "z")]
+        else:
+            candidates = [(limit, "{lim}")]
+        choices = [(symbol, op, text, value)
+                   for symbol, op in ops for value, text in candidates
+                   if op(target[column], value) != negated]
+        symbol, op, text, value = choices[(k * 7) % len(choices)]
+        comparisons.append((names[column], symbol, op, text, value, negated))
+
+    def holds(row, c):
+        name, symbol, op, text, value, negated = c
+        result = op(row[names.index(name)], value)
+        return not result if negated else result
+
+    groups = [comparisons[i:i + 10] for i in range(0, count, 10)]
+    selected = [r for r in rows if any(all(holds(r, c) for c in g) for g in groups)]
+    assert 0 < len(selected) < len(rows) or count < 20, selected
+
+    def text_of(c):
+        name, symbol, op, text, value, negated = c
+        return ("NOT " if negated else "") + "%s %s %s" % (name, symbol, text)
+
+    where = " OR ".join(" AND ".join(text_of(c) for c in g) for g in groups)
+    out = ["#include <sql.h>", "#include <array>", "#include <string_view>", "",
+           "namespace large {", "struct table {", "  int a;", "  double b;",
+           "  std::string_view s;", "  int c;", "};", "} // namespace large", "",
+           "constexpr int lim = %d;" % limit, "",
+           "constexpr auto big = sql!<^^large>(SELECT a, s FROM table WHERE %s);" % where, "",
+           "constexpr std::array<large::table, 3> rows{{"]
+    out += ['    {%d, %r, "%s", %d},' % (r[0], r[1], r[2], r[3]) for r in rows]
+    out += ["}};", "",
+            "static_assert(big.run(rows).size() == %d);" % len(selected)]
+    for i, r in enumerate(selected):
+        out.append('static_assert(std::get<0>(big.run(rows)[%d]) == %d);' % (i, r[0]))
+    return "\n".join(out) + "\n"
+
+
 def main(argv):
     parser = argparse.ArgumentParser(
         description="Print a generated stress .cpp for an expression-macro example.")
@@ -258,6 +319,8 @@ def main(argv):
     p.add_argument("count", type=int)
     p = sub.add_parser("tex", help="a tex! of <count> terms over 50 variables")
     p.add_argument("count", type=int)
+    p = sub.add_parser("sql", help="a sql! with a WHERE clause of <count> comparisons")
+    p.add_argument("count", type=int)
     args = parser.parse_args(argv)
     if args.example == "bitflags":
         sys.stdout.write(bitflags(args.count))
@@ -271,6 +334,8 @@ def main(argv):
         sys.stdout.write(format(args.count))
     elif args.example == "tex":
         sys.stdout.write(tex(args.count))
+    elif args.example == "sql":
+        sys.stdout.write(sql(args.count))
     return 0
 
 

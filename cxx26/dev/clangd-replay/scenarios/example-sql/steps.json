@@ -1,0 +1,97 @@
+[
+ {
+  "line": 1,
+  "col": 0,
+  "request": "textDocument/semanticTokens/full",
+  "legend": true,
+  "label": "semantic-tokens",
+  "pre": 4000,
+  "wait": 500
+ },
+ {
+  "hover": true,
+  "line": 5,
+  "col": 39,
+  "label": "hover-age",
+  "pre": 300,
+  "wait": 500
+ },
+ {
+  "hover": true,
+  "line": 5,
+  "col": 49,
+  "label": "hover-table",
+  "pre": 300,
+  "wait": 500
+ },
+ {
+  "line": 3,
+  "col": 54,
+  "request": "textDocument/rename",
+  "newName": "years",
+  "label": "rename-age",
+  "pre": 300,
+  "wait": 500
+ },
+ {
+  "line": 5,
+  "col": 39,
+  "request": "textDocument/definition",
+  "label": "definition-age",
+  "pre": 300,
+  "wait": 500
+ },
+ {
+  "line": 1,
+  "col": 0,
+  "diagnostics": "diagnostics",
+  "relatedInformation": true,
+  "pre": 300,
+  "wait": 300
+ },
+ {
+  "line": 7,
+  "col": 37,
+  "request": "textDocument/completion",
+  "match": "",
+  "label": "completion-after-select",
+  "pre": 300,
+  "wait": 500
+ },
+ {
+  "line": 8,
+  "col": 46,
+  "request": "textDocument/completion",
+  "match": "",
+  "label": "completion-table",
+  "pre": 300,
+  "wait": 500
+ },
+ {
+  "line": 9,
+  "col": 54,
+  "request": "textDocument/completion",
+  "match": "",
+  "label": "completion-clause",
+  "pre": 300,
+  "wait": 500
+ },
+ {
+  "line": 10,
+  "col": 38,
+  "request": "textDocument/completion",
+  "match": "",
+  "label": "completion-alias",
+  "pre": 300,
+  "wait": 500
+ },
+ {
+  "line": 11,
+  "col": 70,
+  "request": "textDocument/completion",
+  "match": "",
+  "label": "completion-in-param",
+  "pre": 300,
+  "wait": 500
+ }
+]
