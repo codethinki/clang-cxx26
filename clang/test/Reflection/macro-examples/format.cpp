@@ -151,7 +151,6 @@ auto unfinished = format!("{} {}", cou);
 
 // The macro reports an error: the role it had set on the named argument is
 // not reported (today the roles of a failed expansion are dropped).
-// FAILROLE-NOT: remark: macro role
 // FAILROLE: format.cpp:76:23: error: unmatched '{' in format string
 // FAILROLE-NOT: remark: macro role
 
