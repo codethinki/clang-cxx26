@@ -54,7 +54,7 @@ auto keyword_text = html!(<p>if</p>); // expected-error {{text must be a string 
 auto number_value = html!(<p class=5></p>); // expected-error {{attribute value must be a string literal or { expression }}}
 auto prefixed_text = html!(<p>u8"x"</p>); // expected-error {{text must be a string literal}}
 auto no_tag_name = html!(< >); // expected-error {{expected a tag name}}
-
+auto missing_value = html!(<p class=></p>); // expected-error {{attribute value must be a string literal or { expression }}}
 #elif defined(CASE_VALID)
 
 std::string page() {

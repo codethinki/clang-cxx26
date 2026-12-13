@@ -363,6 +363,7 @@ private:
   token_sequence run_;               // string literals of the markup not yet appended
   token_sequence body_;              // the appends, in order
   token_sequence anchors_;           // (void)html_lib::tag::<name>; for each start tag
+  bool closed_by_joined_ = false; // the start tag ended in the '>' of a '=>'
   bool failed_ = false;
 
   // ---------------------------------------------------------- diagnostics ----
@@ -552,11 +553,14 @@ private:
     run_ += std::meta::str_lit("<", name);
     seen_count_ = 0;
     std::size_t j = name_at + 1;
-    while (j < n_ && !is_gt(j) && !is_slash(j) && !is_lt(j))
+    closed_by_joined_ = false;
+    while (j < n_ && !is_gt(j) && !is_slash(j) && !is_lt(j) && !closed_by_joined_)
       j = attribute(j, name, info != nullptr);
     bool self_closing = false;
     bool unterminated = false;
-    if (is_slash(j)) {
+    if (closed_by_joined_) {
+      // (closed above)
+    } else if (is_slash(j)) {
       bracket(j);
       if (is_gt(j + 1)) {
         bracket(j + 1);
@@ -658,8 +662,16 @@ private:
 
     std::size_t last = after - 1; // the last token of the attribute
     std::size_t next = after;
-    if (is_eq(after))
+    if (is_eq(after)) {
       next = value(after, last);
+    } else if (after < n_ && spelling(after) == "=>") {
+      // '=' and '>' lexed as one token: a missing value, and the '>' ends the
+      // start tag.
+      role(after, mx::__semantic_token_kind::operator_);
+      error(t_[after], "attribute value must be a string literal or { expression }");
+      closed_by_joined_ = true;
+      next = after + 1;
+    }
     for (std::size_t k = 0; k < seen_count_; ++k) {
       if (same_name(seen_[k].first, seen_[k].after, i, after)) {
         // Removing the attribute and the space before it: a range starts at
