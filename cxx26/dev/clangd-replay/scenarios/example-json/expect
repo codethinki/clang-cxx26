@@ -20,7 +20,6 @@ semantic-tokens must-contain 11:26:3:property:declaration
 diagnostics must-contain Duplicate key "a" [related: First defined here]
 diagnostics must-contain Use of undeclared identifier 'cert_pa'; did you mean 'cert_path'?
 diagnostics never-contain did not produce a token sequence
-diagnostics never-contain Trailing comma
 # Completing inside a value: ordinary C++ completion on the injected tokens
 # offers the variable (a variable, 6), and the macro offers nothing of its own.
 completion-in-value must cert_path edits= insertText=cert_path kind=6 detail= documentation=

@@ -141,14 +141,16 @@ auto in_array = json!({"list": [1, {"deep": cert_pa}]});
 
 // Completing in a value: the user's tokens are injected, so ordinary C++
 // completion offers the variable; the macro offers no candidate of its own,
-// and the unfinished value is no error.
+// and the unfinished value is no error (the NOT lines come before the
+// COMPLETION line: the diagnostics print before it, so a NOT after it would
+// scan nothing).
 // VALUE-NOT: macro completion
-// VALUE: COMPLETION: cert_path : [#std::string#]cert_path
 // VALUE-NOT: reported an error
 // VALUE-NOT: error:
+// VALUE: COMPLETION: cert_path : [#std::string#]cert_path
 
 // The same inside an array and a nested object.
 // NESTED-NOT: macro completion
-// NESTED: COMPLETION: cert_path : [#std::string#]cert_path
 // NESTED-NOT: reported an error
 // NESTED-NOT: error:
+// NESTED: COMPLETION: cert_path : [#std::string#]cert_path
