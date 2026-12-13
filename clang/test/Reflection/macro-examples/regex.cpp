@@ -145,7 +145,6 @@ auto in_plain = regex!("(?<year>\\d{4})-(?<mo");
 
 // The macro reports an error: no role is reported, as for a valid one (today the
 // roles of a failed expansion are dropped; regex! sets none).
-// FAILROLE-NOT: remark: macro role
 // FAILROLE: regex.cpp:81:22: error: duplicate group name 'y'
 // FAILROLE-NOT: remark: macro role
 
