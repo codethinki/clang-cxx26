@@ -36,9 +36,13 @@ works, the regression tests that keep it working, and the papers' evidence.
   (recursive ones for `grammar!`), declarations, and generated code.
 - The format example mirrors Rust: `format!` and `println!` (not `fmt!`).
 - Examples are user code: they live in the global namespace (their support
-  types in their own namespaces such as `sql::`, `json::`, `units::`) and
+  types in their own namespaces such as `sql_lib::`, `json_lib::`, `units::`) and
   showcase the standard library and fork API. They never live in `std` and
   never become part of the standard library.
+- A support namespace cannot share its name with the macro (a global macro
+  `json` and a global `namespace json` are a redefinition, checked
+  2026-12-13), so support namespaces carry a `_lib` suffix: `html_lib::`,
+  `json_lib::`, `sql_lib::`, `regex_lib::`.
 - `tex!` is a small subset that computes primitive operations, not a math
   engine: a constant formula evaluates to its value at compile time. Examples may target an existing library from the code they generate,
   as P3394R0/R1's command-line example did with Lyra (`args!` does this).
@@ -160,7 +164,7 @@ a completing expansion does not fail.
 |---|---|---|---|---|
 | 1 | `html!` | yew `html!` | a `std::string` (fixed parts folded at compile time) | markup DSL with C++ holes; paired start/end tags; highlighting while broken |
 | 2 | `format!`, `println!` | Rust `format!` / `println!` (inline captures, named arguments); C++ string-interpolation proposals | a rewritten call: `std::format` / `std::println` with the captures moved out of the string into arguments | errors and roles at positions inside a string literal; C++ names captured from inside a string are real references (hover, go-to-definition, rename edits the string) |
-| 3 | `sql!` | sqlx `query!` (schema from a reflected C++ struct instead of a database) | a small typed ADT: the query as a tree of `sql::` node objects whose types record the columns (as member pointers), the predicate and the row type | DSL tokens that mean C++ declarations (hover shows the member, go-to-definition, renaming the member edits the query); completion from reflection; notes at C++ declarations; DSL-local names (table aliases) |
+| 3 | `sql!` | sqlx `query!` (schema from a reflected C++ struct instead of a database) | a small typed ADT: the query as a tree of `sql_lib::` node objects whose types record the columns (as member pointers), the predicate and the row type | DSL tokens that mean C++ declarations (hover shows the member, go-to-definition, renaming the member edits the query); completion from reflection; notes at C++ declarations; DSL-local names (table aliases) |
 | 4 | `regex!` | `lazy_regex::regex!`, CTRE | generated code: a matcher compiled to straight-line C++ for this pattern, plus a result struct with one member per named group | errors at one character of a pattern; group names that become C++ members declared inside the string |
 | 5 | `json!` | serde_json `json!` | a typed nested record: one generated struct per object, `std::array`/`std::tuple` for arrays, member names from the keys | several errors in one invocation, notes, insert/remove fix-its; member declarations located inside string keys |
 | 6 | `bitflags!` | bitflags | declarations: a type with constants, operators and a formatter | a declaration macro built on today's API only: the baseline of what needs no new API, and semantic checks done by injecting C++ at the user's tokens |
@@ -238,7 +242,7 @@ std::string page = html!(
 - Editor: punctuation, tags (the standard `class` kind, owner's choice) and
   attributes (`field`, which clangd sends as LSP `property`) highlighted; tag and attribute
   completion (the open element's name first after `</`); hover and
-  go-to-definition on tags and attributes (documented entities in an `html::`
+  go-to-definition on tags and attributes (documented entities in an `html_lib::`
   support namespace); go-to-definition and document highlight between a start
   and end tag; C++ features inside holes.
 
@@ -289,11 +293,11 @@ auto q = sql!<^^shop>(SELECT u.name, u.age FROM users AS u
 for (auto [name, age] : q.run(rows)) { ... }   // rows: std::span<const shop::users>
 
 // q has this shape (types abbreviated):
-// sql::select{
-//   sql::columns<&shop::users::name, &shop::users::age>{},
-//   sql::from<shop::users>{},
-//   sql::where{ sql::and_{ sql::gt{ sql::col<&shop::users::age>{}, sql::param{min_age} },
-//                          sql::ne{ sql::col<&shop::users::name>{}, sql::lit{"root"} } } } }
+// sql_lib::select{
+//   sql_lib::columns<&shop::users::name, &shop::users::age>{},
+//   sql_lib::from<shop::users>{},
+//   sql_lib::where{ sql_lib::and_{ sql_lib::gt{ sql_lib::col<&shop::users::age>{}, sql_lib::param{min_age} },
+//                          sql_lib::ne{ sql_lib::col<&shop::users::name>{}, sql_lib::lit{"root"} } } } }
 ```
 
 - Tables are found among the members of the schema namespace, columns among
@@ -301,7 +305,7 @@ for (auto [name, age] : q.run(rows)) { ... }   // rows: std::span<const shop::us
   reaches the macro as an explicit template argument, `name!<Args>(...)`
   (checked 2026-12-13: `template <std::meta::info S> __macro sql(token_sequence)`
   invoked as `sql!<^^shop::users>(...)` compiles; `sql<...>!(...)` does not).
-- The result is a small ADT: a tree of `sql::` node objects (select, columns,
+- The result is a small ADT: a tree of `sql_lib::` node objects (select, columns,
   from, where, and/or/not, comparisons, column, parameter, literal). Columns
   are member pointers spliced from reflections, parameters hold the hole's
   value, and `decltype(q)::row` is `std::tuple` of the selected members' types.
@@ -349,7 +353,7 @@ auto cfg = json!({
 });
 int  p  = cfg.port;                 // members generated from the keys
 bool on = cfg.tls.enabled;          // nested record
-std::string text = json::dump(cfg); // serialized by reflection over the members
+std::string text = json_lib::dump(cfg); // serialized by reflection over the members
 
 auto bad = json!({ "a": 1, "a": 2, });  // error: duplicate key, note at the first;
                                          // warning: trailing comma, fix-it removes it
@@ -364,7 +368,7 @@ auto bad = json!({ "a": 1, "a": 2, });  // error: duplicate key, note at the fir
   do expression that declares a local struct (with a nested anonymous struct
   member) whose member names come from its tokens and returns an instance;
   `c.tls.enabled` compiles and `nonstatic_data_members_of` sees the members, so
-  `json::dump` by reflection works.
+  `json_lib::dump` by reflection works.
 - Errors: duplicate key (error, note), trailing comma (warning, remove), missing
   `:` (error, insert), key not a string literal (error, wrap in quotes), a key
   that is no valid member name even after the mapping, or two keys that map to
@@ -659,7 +663,7 @@ editor checks.
   how lit, libc++, clangd and the separate examples build reach them without
   copies drifting.
 - Table contents (tags, attributes, units, keywords), "did you mean"
-  thresholds, exact expansion shapes, the small runtime pieces (`json::value`,
+  thresholds, exact expansion shapes, the small runtime pieces (`json_lib::value`,
   the regex matcher, the query stub).
 - Caps for the new record kinds, following the completion caps; remark formats;
   how clangd resolves a declaration from a K3/K8 record; legend positions of the
