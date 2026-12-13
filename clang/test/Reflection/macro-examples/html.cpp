@@ -117,8 +117,8 @@ auto paren = html!(<a );
 // The fix-its: replace the unknown tag, the unknown attribute, the wrong end tag;
 // insert the missing end tag (after the last token, or before the end tag that
 // closes its parent); remove the stray, void or duplicate piece; quote a bare
-// value or text. The duplicate's removal leaves the space before it (a token
-// range cannot include whitespace).
+// value or text. The duplicate is removed with the space before it: the
+// previous token (the first value) is replaced by itself.
 // FIXIT: html.cpp:30:27: error: unknown tag 'lu'; did you mean 'ul'?
 // FIXIT: fix-it:"{{.*}}html.cpp":{30:27-30:29}:"ul"
 // FIXIT: html.cpp:31:30: warning: unknown attribute 'hreff' for <a>; did you mean 'href'?
@@ -136,7 +136,7 @@ auto paren = html!(<a );
 // FIXIT: html.cpp:37:34: error: attribute value must be a string literal or { expression }
 // FIXIT: fix-it:"{{.*}}html.cpp":{37:34-37:35}:"\"x\""
 // FIXIT: html.cpp:38:37: error: duplicate attribute 'class'
-// FIXIT: fix-it:"{{.*}}html.cpp":{38:37-38:46}:""
+// FIXIT: fix-it:"{{.*}}html.cpp":{38:33-38:46}:"\"a\""
 // FIXIT: html.cpp:39:27: error: text must be a string literal
 // FIXIT: fix-it:"{{.*}}html.cpp":{39:27-39:38}:"\"Hello world\""
 // FIXIT-NOT: fix-it:

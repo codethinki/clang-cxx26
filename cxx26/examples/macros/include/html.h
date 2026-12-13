@@ -662,7 +662,10 @@ private:
       next = value(after, last);
     for (std::size_t k = 0; k < seen_count_; ++k) {
       if (same_name(seen_[k].first, seen_[k].after, i, after)) {
-        error(t_[i], "duplicate attribute '" + text_of(i, after - 1) + "'", mx::__remove(t_[i], t_[last]));
+        // Removing the attribute and the space before it: a range starts at
+        // a token, so the previous token is replaced by itself, alone.
+        error(t_[i], "duplicate attribute '" + text_of(i, after - 1) + "'",
+              mx::__replace(t_[i - 1], t_[last], spelling(i - 1)));
         note(t_[seen_[k].first], "first given here");
         break;
       }
