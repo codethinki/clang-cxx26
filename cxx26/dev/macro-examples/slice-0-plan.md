@@ -572,3 +572,8 @@ Plan call: the subset has one table per query (no joins), so the design's "ambig
 - [ ] **Step 4: Prune** `build-llvm/tools/clang/test/**/Output` and `build-libcxx/libcxx/test/**/Output` dirs of the runs.
 - [ ] **Step 5: Gaps.** On the slice-0 issue, a summary comment: each gap with its example and the issue (K item's slice issue, or its own) that carries it.
 - [ ] **Step 6: Advisor validation**, then close the slice-0 issue with the evidence (gate table, measurement table); push `cxx29` (`git -c credential.helper= ... push` per the reference note if the helper fails).
+
+## Amendments during execution
+
+- **Task 5a (`__role` in a preprocessor macro argument).** Found by `qty!`. `__role` on a token of an invocation inside a preprocessor macro argument (`ID(roled!(abc))`) failed the whole macro. It now records the role at the spelled token, and returns `false` when the token has no usable position. The `qty.h` workaround is removed.
+- **Task 5b (clangd completion before `)`).** Found by `qty!`. With the cursor immediately before an invocation's `)`, clangd dropped the macro's candidates and showed ordinary C++ items. This supersedes "slice 0 changes no clangd code" for this one fix.
