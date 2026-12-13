@@ -302,6 +302,29 @@ def sql(count):
     return "\n".join(out) + "\n"
 
 
+def regex(count):
+    """One regex! of `count` named groups (at most 26 * 26), each `(?<xy>\\d)` joined
+    by '-', closed by '$': 200 characters for 20 groups. The input is one
+    digit per group; the checks read the first and the last group of the
+    match and the whole match against the same text built here."""
+    if count > 26 * 26:
+        sys.exit("regex holds at most 676 groups")
+    names = ["%s%s" % (chr(97 + i // 26), chr(97 + i % 26)) for i in range(count)]
+    pattern = "-".join("(?<%s>\\d)" % n for n in names) + "$"
+    text = "-".join(str(i % 10) for i in range(count))
+    out = ["#include <regex.h>", "#include <string_view>", "",
+           "constexpr std::string_view input = \"%s\";" % text,
+           "constexpr auto big = regex!(R\"(%s)\");" % pattern, "",
+           "static_assert(big.match(input).has_value());",
+           "static_assert(big.match(input)->whole == input);",
+           "static_assert(big.search(input)->whole == input);"]
+    if count:
+        out.append("static_assert(big.match(input)->%s == \"0\");" % names[0])
+        out.append("static_assert(big.match(input)->%s == \"%d\");" % (names[-1], (count - 1) % 10))
+    out.append("static_assert(!big.match(\"x\").has_value());")
+    return "\n".join(out) + "\n"
+
+
 def main(argv):
     parser = argparse.ArgumentParser(
         description="Print a generated stress .cpp for an expression-macro example.")
@@ -321,6 +344,8 @@ def main(argv):
     p.add_argument("count", type=int)
     p = sub.add_parser("sql", help="a sql! with a WHERE clause of <count> comparisons")
     p.add_argument("count", type=int)
+    p = sub.add_parser("regex", help="a regex! of <count> named groups, 10 characters each")
+    p.add_argument("count", type=int)
     args = parser.parse_args(argv)
     if args.example == "bitflags":
         sys.stdout.write(bitflags(args.count))
@@ -336,6 +361,8 @@ def main(argv):
         sys.stdout.write(tex(args.count))
     elif args.example == "sql":
         sys.stdout.write(sql(args.count))
+    elif args.example == "regex":
+        sys.stdout.write(regex(args.count))
     return 0
 
 

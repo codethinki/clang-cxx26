@@ -1,0 +1,25 @@
+# regex!: the members of the generated struct are class members to the editor:
+# `year` after `m->` is a property (the name is made by the macro, so it has the
+# location of the generated code, not of the pattern), and `match` a method of the
+# matcher.
+semantic-tokens must-contain 6:15:4:property:classScope
+semantic-tokens must-contain 5:70:5:method:readonly,classScope
+# Every error is at the string, with the macro's message; the fix is offered for
+# the misspelt name only. The valid invocation inside a preprocessor macro
+# argument adds none, and nothing cascades into the user's own code.
+diagnostics must-contain 3 diagnostics |
+diagnostics must-contain Unbalanced '(' in pattern
+diagnostics must-contain Unknown group name 'yeer'; did you mean 'year'? (fix available)
+diagnostics must-contain Duplicate group name 'y'
+diagnostics never-contain No member named
+diagnostics never-contain did not produce a token sequence
+# Completing after `m->` lists the whole match and each named group, as fields.
+members must-contain whole edits= insertText=whole kind=5
+members must-contain year edits= insertText=year kind=5
+members must-contain month edits= insertText=month kind=5
+members must-contain day edits= insertText=day kind=5
+members never-contain search edits=
+# The quick fix replaces the whole string, raw as it was, with the near name.
+quickfix-name must-contain change 'R"((?<year>a)\k<yeer>)"' to 'R"((?<year>a)\k<year>)"'
+quickfix-name must-contain 9:20-9:43=>R"((?<year>a)\k<year>)"
+quickfix-name never-contain =>R"((?<year>a)\k<yeer>
