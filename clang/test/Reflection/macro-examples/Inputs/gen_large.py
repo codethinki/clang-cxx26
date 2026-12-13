@@ -172,6 +172,75 @@ def format(count):
     return "\n".join(out) + "\n"
 
 
+def tex(count):
+    """One tex! of `count` terms over 50 single-letter variables (every letter
+    but x and n, which are an array and its index), in eight shapes (products,
+    fractions, powers, roots, subscripts, a constant fraction), inside a
+    constexpr function, and a check of its value against the same terms summed
+    left to right here (every operation is one IEEE operation in the order the
+    macro emits it, so the values are bit for bit equal)."""
+    import math
+    letters = [c for c in "abcdefghijklmnopqrstuvwyzABCDEFGHIJKLMNOPQRSTUVWXYZ" if c != "n"]
+    assert len(letters) == 50, len(letters)
+    values = {c: 1.0 + 0.25 * i for i, c in enumerate(letters)}
+    x = [1.5, 2.5, 3.5, 4.5]
+    n = 1
+    used = set()
+
+    def var(j):
+        c = letters[j % 50]
+        used.add(c)
+        return c
+
+    terms = []
+    total = None
+    for k in range(count):
+        v1, v2, v3 = var(3 * k), var(3 * k + 1), var(3 * k + 2)
+        shape = k % 8
+        if shape == 0:
+            coefficient = (k % 7 + 1) * 0.5
+            text = "%r %s" % (coefficient, v1)
+            value = coefficient * values[v1]
+        elif shape == 1:
+            text = "\\frac{%s}{%s} %s" % (v1, v2, v3)
+            value = values[v1] / values[v2] * values[v3]
+        elif shape == 2:
+            text = "%s^2" % v1
+            value = values[v1] * values[v1]
+        elif shape == 3:
+            text = "\\sqrt{%s} \\cdot 2" % v1
+            value = math.sqrt(values[v1]) * 2.0
+        elif shape == 4:
+            text = "x_n %s" % v1
+            value = x[n] * values[v1]
+        elif shape == 5:
+            text = "\\frac{%d}{7} %s" % (k, v1)
+            value = k / 7.0 * values[v1]
+        elif shape == 6:
+            text = "(%s + %s)^2" % (v1, v2)
+            s = values[v1] + values[v2]
+            value = s * s
+        else:
+            text = "%s^{-1}" % v1
+            value = 1.0 / values[v1]
+        if total is None:
+            terms.append(text)
+            total = value
+        elif (k // 8) % 2 == 0:
+            terms.append("+ " + text)
+            total = total + value
+        else:
+            terms.append("- " + text)
+            total = total - value
+    assert len(used) == 50 or count < 17, len(used)
+    out = ["#include <tex.h>", "", "constexpr double big() {"]
+    out += ["  double %s = %r;" % (c, values[c]) for c in letters]
+    out += ["  double x[4] = {%s};" % ", ".join(repr(v) for v in x), "  int n = %d;" % n]
+    out += ["  return tex!(" + " ".join(terms) + ");", "}", ""]
+    out.append("static_assert(big() == %r);" % total)
+    return "\n".join(out) + "\n"
+
+
 def main(argv):
     parser = argparse.ArgumentParser(
         description="Print a generated stress .cpp for an expression-macro example.")
@@ -187,6 +256,8 @@ def main(argv):
     p.add_argument("count", type=int)
     p = sub.add_parser("format", help="a format! with <count> captures in one string")
     p.add_argument("count", type=int)
+    p = sub.add_parser("tex", help="a tex! of <count> terms over 50 variables")
+    p.add_argument("count", type=int)
     args = parser.parse_args(argv)
     if args.example == "bitflags":
         sys.stdout.write(bitflags(args.count))
@@ -198,6 +269,8 @@ def main(argv):
         sys.stdout.write(html(args.count))
     elif args.example == "format":
         sys.stdout.write(format(args.count))
+    elif args.example == "tex":
+        sys.stdout.write(tex(args.count))
     return 0
 
 

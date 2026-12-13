@@ -1,0 +1,86 @@
+# tex!: every command is a macro, on the backslash and on its name (two
+# tokens, each \name is one invocation of the role). A Greek letter is the
+# C++ variable it names, a parameter here, never a macro: the macro does not
+# colour it, the reference does.
+semantic-tokens must-contain 3:32:1:macro
+semantic-tokens must-contain 3:33:4:macro
+semantic-tokens must-contain 3:42:1:macro
+semantic-tokens must-contain 3:43:4:macro
+semantic-tokens must-contain 4:47:1:macro
+semantic-tokens must-contain 4:48:4:macro
+semantic-tokens must-contain 4:53:1:macro
+semantic-tokens must-contain 4:54:2:macro
+semantic-tokens must-contain 5:64:1:macro
+semantic-tokens must-contain 5:65:4:macro
+semantic-tokens must-contain 5:58:5:parameter
+semantic-tokens never-contain 5:58:5:macro
+semantic-tokens must-contain 5:71:4:parameter
+semantic-tokens never-contain 5:71:4:macro
+# A variable written as its own token is the user's token: a real reference
+# to the parameter (the formula's d and b), not a macro.
+semantic-tokens must-contain 4:61:1:parameter
+semantic-tokens never-contain 4:61:1:macro
+semantic-tokens must-contain 4:67:1:parameter
+semantic-tokens never-contain 4:67:1:macro
+# An invocation with an error gets no roles (today): \frac stays a name the
+# editor cannot resolve.
+semantic-tokens must-contain 7:40:4:unknown:dependentName
+semantic-tokens never-contain 7:40:4:macro
+# A command inside a preprocessor macro argument still gets its role, at the
+# spelled token.
+semantic-tokens must-contain 13:43:1:macro
+semantic-tokens must-contain 13:44:4:macro
+# Hover on a standalone variable of a valid invocation shows the C++ variable
+# (the formula's b, then d), though others in the file are wrong.
+hover-b must-contain param `b`
+hover-b must-contain Type: `double`
+hover-b never-contain param `d`
+hover-d must-contain param `d`
+hover-d never-contain param `b`
+# A letter split out of '4ac' is a made token: it has no hover today (a gap,
+# K5/K6), and it is not the parameter 'a' either.
+hover-split-a must-contain NOTHING
+hover-split-a never-contain param `a`
+# The wrong formulas are reported where they are: the zero denominator at its
+# braces, the unknown command at its tokens, an undeclared split letter at
+# the invocation. The letters that are declared (a, c in 4ac) are no error.
+diagnostics must-contain 1:7:47-50:Division by zero
+diagnostics must-contain 1:8:40-43:Unknown command '\fr'
+diagnostics must-contain 1:9:37-38:Expected a command name after '\'
+diagnostics must-contain 1:11:38-41:Use of undeclared identifier 'q' [related: In expansion of expression macro 'tex']
+diagnostics never-contain identifier 'c'
+diagnostics never-contain identifier 'a'
+diagnostics never-contain did not produce a token sequence
+# Completing '\fr': every command as a keyword (kind 14 in the editor) with
+# its form and a sentence, then the Greek letters; no ordinary C++ item (fread
+# is one that starts with "fr"), no command that does not exist.
+completion-command must frac edits= insertText=frac kind=14 detail=\frac{a}{b} documentation=A fraction: the numerator a over the denominator b, each in braces.
+completion-command must sqrt edits= insertText=sqrt kind=14 detail=\sqrt{x} documentation=The square root of x, in braces.
+completion-command must pi edits= insertText=pi kind=14 detail=3.14159... documentation=The constant pi.
+completion-command must alpha edits= insertText=alpha kind=14 detail=Greek letter documentation=The Greek letter alpha: the C++ variable alpha.
+completion-command never-contain insertText=sin
+completion-command never-contain insertText=upsilon
+completion-command never-contain fread edits=
+# Right after the backslash (the cursor before the closing parenthesis): the
+# same, with the operators and brackets.
+completion-bare must cdot edits= insertText=cdot kind=14 detail=a \cdot b documentation=Multiplication.
+completion-bare must times edits= insertText=times kind=14 detail=a \times b documentation=Multiplication.
+completion-bare must left edits= insertText=left kind=14 detail=\left( ... \right) documentation=An opening parenthesis, closed by \\right).
+completion-bare must omega edits= insertText=omega kind=14 detail=Greek letter documentation=The Greek letter omega: the C++ variable omega.
+completion-bare never-contain insertText=sin
+completion-bare never-contain insertText=upsilon
+completion-bare never-contain insertText=auto
+completion-bare never-contain macro_kit
+# In the denominator of a \frac that is missing (the formula is unfinished
+# around the cursor, which counts as closed): the same candidates, no error
+# item.
+completion-inside must frac edits= insertText=frac kind=14 detail=\frac{a}{b} documentation=A fraction: the numerator a over the denominator b, each in braces.
+completion-inside must lambda edits= insertText=lambda kind=14 detail=Greek letter documentation=The Greek letter lambda: the C++ variable lambda.
+completion-inside never-contain insertText=sin
+completion-inside never-contain insertText=auto
+completion-inside never-contain macro_kit
+# Hover on a command shows only what the whole invocation is (its type and
+# folded value), not what the command is: no documentation (a gap, K9).
+hover-frac must-contain Type: `double`
+hover-frac must-contain Value = `1.618034e+00`
+hover-frac never-contain A fraction

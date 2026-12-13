@@ -23,6 +23,7 @@ is committed.
 | `json!` | Rust `serde_json::json!` | a typed value from JSON-like tokens: a struct per object, `std::array`/`std::tuple` per array, C++ expressions as values, and `json_lib::dump` back to text by reflection (`json.h`) | `demo_json` |
 | `html!` | Rust `maud!` / JSX | a `std::string` from HTML written as tokens: fixed markup escaped and folded while the macro runs, `{ expr }` holes escaped when they run, tag and attribute completion, located errors with fix-its (`html.h`) | `demo_html` |
 | `format!` / `println!` | Rust `format!` / `println!` | one `std::format` / `std::println` call from a format string whose braces name variables, member paths, positional or named arguments, each evaluated once; unmatched braces and unused arguments are located errors with fix-its (`format.h`) | `demo_format` |
+| `tex!` | LaTeX math / Julia `Symbolics` | a `double` expression from a TeX formula (`\frac`, `\sqrt`, `^`, subscripts, Greek letters, implicit multiplication): a sub-tree without variables is folded into one exact literal, a variable is the user's own token, with command completion and located errors with fix-its (`tex.h`) | `demo_tex` |
 | (the rest are added as each example lands) | | | |
 
 `demo/hello_kit.cpp` is the smoke test of `macro_kit`.
