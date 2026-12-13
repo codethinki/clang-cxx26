@@ -1,0 +1,61 @@
+# html!: in a valid invocation a tag name is a class, an attribute name (each
+# part of a dashed one) a property, '=' an operator and '<' '>' '/' brackets;
+# a hole keeps its C++ highlighting (name is a variable). Without the roles a
+# start tag would be coloured as the variable its anchor names, and an
+# attribute name as a keyword (class).
+semantic-tokens must-contain 4:19:1:bracket
+semantic-tokens must-contain 4:20:2:class
+semantic-tokens must-contain 4:23:5:property
+semantic-tokens must-contain 4:28:1:operator
+semantic-tokens must-contain 4:37:4:property
+semantic-tokens must-contain 4:41:1:property
+semantic-tokens must-contain 4:42:5:property
+semantic-tokens must-contain 4:66:2:class
+semantic-tokens must-contain 4:58:4:variable
+semantic-tokens never-contain 4:20:2:variable
+semantic-tokens never-contain 4:23:5:keyword
+# An invocation inside a preprocessor macro argument still gets its roles.
+semantic-tokens must-contain 13:28:5:property
+semantic-tokens never-contain 13:28:5:keyword
+# An invocation with an error gets no roles (today): its tags stay unknown.
+semantic-tokens must-contain 5:24:2:unknown:dependentName
+semantic-tokens never-contain 5:24:2:class
+# Hover on a start tag shows the documentation of its anchor, though another
+# invocation in the file is wrong.
+hover-ul must-contain variable `ul`
+hover-ul must-contain The ul element: an unordered list.
+hover-ul must-contain html_lib::tag
+hover-ul never-contain The ol element
+# The mismatched end tag is reported where it is, with the related note; every
+# tag and attribute of the valid invocations is known.
+diagnostics must-contain End tag </ol> does not match <ul> (fix available) [related: Element opened here]
+diagnostics must-contain Element <ul> is not closed (fix available)
+diagnostics never-contain did not produce a token sequence
+diagnostics never-contain Unknown tag
+diagnostics never-contain Unknown attribute 'class'
+diagnostics never-contain Unknown attribute 'data-count'
+# Completing after '<': every tag, as a class with its doc, and no attribute.
+completion-after-lt must html edits= insertText=html kind=7 detail=element documentation=The html element: the root of a document.
+completion-after-lt must br edits= insertText=br kind=7 detail=void element documentation=The br element: a line break (a void element).
+completion-after-lt never class edits= insertText=class kind=10 detail=global attribute documentation=A space-separated list of classes.
+completion-after-lt never-contain macro_kit
+# Inside a start tag: the attributes of <a> and the global ones, as properties,
+# and none of another tag's (src is for img) and no tag.
+completion-in-tag must href edits= insertText=href kind=10 detail=attribute documentation=The address of the link.
+completion-in-tag must class edits= insertText=class kind=10 detail=global attribute documentation=A space-separated list of classes.
+completion-in-tag never src edits= insertText=src kind=10 detail=attribute documentation=The address of the image.
+completion-in-tag never div edits= insertText=div kind=7 detail=element documentation=The div element: a generic block container.
+# With a prefix typed (<a h): the same candidates, the editor filters.
+completion-with-prefix must href edits= insertText=href kind=10 detail=attribute documentation=The address of the link.
+completion-with-prefix never src edits= insertText=src kind=10 detail=attribute documentation=The address of the image.
+# A half-typed '<ul><li ' still offers the attributes (those of <li>: only the
+# global ones), though the <ul> is open and the <li> is not finished.
+completion-half-typed must class edits= insertText=class kind=10 detail=global attribute documentation=A space-separated list of classes.
+completion-half-typed never href edits= insertText=href kind=10 detail=attribute documentation=The address of the link.
+# Completing an end tag after '<ul></': the open element.
+completion-end-tag must ul edits= insertText=ul kind=7 detail=open element documentation=The ul element: an unordered list.
+completion-end-tag never div edits= insertText=div kind=7 detail=element documentation=The div element: a generic block container.
+# Inside a hole: ordinary C++ completion offers the variable, and the macro
+# offers no tag of its own.
+completion-in-hole must name edits= insertText=name kind=6 detail= documentation=
+completion-in-hole never-contain detail=element documentation=The

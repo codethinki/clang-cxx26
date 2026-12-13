@@ -88,6 +88,63 @@ def json(count):
     ]) + "\n"
 
 
+def html(count):
+    """One html! of `count` elements (a list of items, each with a few
+    attributes, nested to depth 5) with 50 holes, inside a constexpr function
+    over constexpr values, and a check of the string it makes against the
+    same markup rendered here."""
+    holes = 50
+    values = ["v%d" % i for i in range(holes)]
+    depth = 5
+    # The tree: sections nested depth - 1 deep, each level holding items
+    # until `count` elements are used.
+    markup = []
+    expected = []
+    used = 0
+    hole = 0
+
+    def element(level):
+        nonlocal used, hole
+        used += 1
+        i = used
+        attributes = ' class="c%d" data-n="%d"' % (i % 7, i)
+        # Every tenth text has a character that needs escaping.
+        amp = " &" if i % 10 == 0 else ""
+        text_markup = '"item %d%s"' % (i, amp)
+        text_expected = "item %d%s" % (i, amp.replace("&", "&amp;"))
+        if hole < holes and i % (max(count // holes, 1)) == 0:
+            text_markup += " { %s }" % values[hole]
+            text_expected += "%d" % hole
+            hole += 1
+        tag = "div" if level < depth - 1 else "li"
+        m = "<%s%s>" % (tag, attributes)
+        e = "<%s%s>" % (tag, attributes)
+        inner_m, inner_e = "", ""
+        if level < depth - 1 and used < count:
+            for _ in range(3):
+                if used >= count:
+                    break
+                cm, ce = element(level + 1)
+                inner_m += cm
+                inner_e += ce
+        return (m + text_markup + inner_m + "</%s>" % tag,
+                e + text_expected + inner_e + "</%s>" % tag)
+
+    while used < count:
+        m, e = element(0)
+        markup.append(m)
+        expected.append(e)
+    assert hole == holes, hole
+    body = "".join(markup)
+    out = ["#include <html.h>", "#include <string>", "",
+           "constexpr std::string page() {"]
+    out += ["  int %s = %d;" % (v, i) for i, v in enumerate(values)]
+    out += ["  return html!(" + body + ");", "}", ""]
+    text = "".join(expected)
+    out.append("static_assert(page() == \"%s\");" % text.replace("\\", "\\\\").replace('"', '\\"'))
+    return "\n".join(out) + "\n"
+
+
 def main(argv):
     parser = argparse.ArgumentParser(
         description="Print a generated stress .cpp for an expression-macro example.")
@@ -99,6 +156,8 @@ def main(argv):
     p.add_argument("count", type=int)
     p = sub.add_parser("json", help="a json! with <count> keys in three levels of objects")
     p.add_argument("count", type=int)
+    p = sub.add_parser("html", help="an html! of <count> elements, depth 5, 50 holes")
+    p.add_argument("count", type=int)
     args = parser.parse_args(argv)
     if args.example == "bitflags":
         sys.stdout.write(bitflags(args.count))
@@ -106,6 +165,8 @@ def main(argv):
         sys.stdout.write(qty(args.count))
     elif args.example == "json":
         sys.stdout.write(json(args.count))
+    elif args.example == "html":
+        sys.stdout.write(html(args.count))
     return 0
 
 
