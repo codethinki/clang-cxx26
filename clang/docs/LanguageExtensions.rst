@@ -1780,6 +1780,21 @@ queries ``source_text_of``, ``is_binary_operation``, ``operands_of``, ``operator
 ``<meta>``; ``std::constexpr_print_str`` / ``constexpr_warning_str`` / ``constexpr_error_str`` (P2758) are in
 ``<debugging>``.
 
+A macro and a function may have the same name, and a lookup that finds both is filtered by the form of use:
+``name!(args)`` (and ``obj.name!(args)``) keeps the macros it found, and a call ``name(args)`` or ``name<T>(args)``, or
+a use of the name without a call, keeps the other declarations. Such a call never selects a macro, not even one found
+by argument-dependent lookup (an operator macro remains a candidate of its operator expression). Not filtered yet: a
+member call (``obj.m(args)``, or ``m(args)`` naming a member through the implicit ``this``), where a member macro and a
+member function of one name stay one overload set, and a template-id that is not called (``&name<int>``). With a
+global macro ``format`` and ``using namespace std;``,
+``format!("{}", n)`` invokes the macro and ``format("{}", n)`` calls ``std::format``; without the using-directive,
+``format("{}", s)`` with a ``std::string`` argument finds ``std::format`` by argument-dependent lookup. If nothing is
+left, the use is an error as before: "is not an expression macro" for ``name!(...)``, and "is an expression macro and
+must be invoked as name!(...)" for a call that finds no function by argument-dependent lookup either. This is a
+deviation of this fork: P4380R1 gives no lookup rule for macros, and the prototype it is ported from refuses a lookup
+that finds both. The filter applies to what lookup found: a declaration in an inner scope still hides a macro of the
+same name in an enclosing one.
+
 Name lookup for injected declarations is deliberately plain, because the paper leaves it open (its ``vtable_for``
 example: should code be able to refer to a declaration that a *later* injection introduces, as a variable template or a
 forward declaration?). Here an injected declaration is found from the point where the injection has happened, as if

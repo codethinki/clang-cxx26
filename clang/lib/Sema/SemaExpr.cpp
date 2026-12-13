@@ -3364,13 +3364,30 @@ ExprResult Sema::BuildDeclarationNameExpr(const CXXScopeSpec &SS,
   // built directly from the lookup result and never comes through here. An
   // operator name may name macros: the set is only ever used as the callee of
   // an operator expression, where overload resolution may select one.
-  if (R.getLookupName().getNameKind() != DeclarationName::CXXOperatorName)
-    for (NamedDecl *D : R)
-      if (IsExpressionMacro(D)) {
+  //
+  // Any other use of the name names the other declarations the lookup found
+  // (a fork rule: P4380R1 gives none), so a function and a macro of one name
+  // coexist. If the lookup found only macros, a call may still find functions
+  // by argument-dependent lookup: the macros stay in the callee, so that the
+  // call reports them if it finds nothing else, but are never candidates
+  // (AddOverloadedCallCandidates).
+  if (R.getLookupName().getNameKind() != DeclarationName::CXXOperatorName &&
+      llvm::any_of(R, IsExpressionMacro)) {
+    if (llvm::all_of(R, IsExpressionMacro)) {
+      if (!NeedsADL) {
         Diag(R.getNameLoc(), diag::err_macro_requires_invocation)
-            << R.getLookupName() << (R.getLookupName().getAsString() + "!(...)");
+            << R.getLookupName()
+            << (R.getLookupName().getAsString() + "!(...)");
         return ExprError();
       }
+    } else {
+      LookupResult::Filter Macros = R.makeFilter();
+      while (Macros.hasNext())
+        if (IsExpressionMacro(Macros.next()))
+          Macros.erase();
+      Macros.done();
+    }
+  }
 
   // If this is a single, fully-resolved result and we don't need ADL,
   // just build an ordinary singleton decl ref.
@@ -7258,13 +7275,22 @@ bool Sema::GetMacroParameterShape(LookupResult &R,
     Diag(R.getNameLoc(), diag::err_undeclared_macro) << R.getLookupName();
     return true;
   }
+  // An invocation names the macros the lookup found; the functions and other
+  // declarations of the name are not candidates (a fork rule: P4380R1 gives
+  // none). The callers build the callee from what is left in R.
+  if (llvm::none_of(R, IsExpressionMacro)) {
+    Diag(R.getNameLoc(), diag::err_not_a_macro) << R.getLookupName();
+    Diag((*R.begin())->getLocation(), diag::note_declared_at);
+    return true;
+  }
+  LookupResult::Filter Others = R.makeFilter();
+  while (Others.hasNext())
+    if (!IsExpressionMacro(Others.next()))
+      Others.erase();
+  Others.done();
+
   const FunctionDecl *First = nullptr;
   for (NamedDecl *D : R) {
-    if (!IsExpressionMacro(D)) {
-      Diag(R.getNameLoc(), diag::err_not_a_macro) << R.getLookupName();
-      Diag(D->getLocation(), diag::note_declared_at);
-      return true;
-    }
     const NamedDecl *U = D->getUnderlyingDecl();
     if (const auto *FTD = dyn_cast<FunctionTemplateDecl>(U))
       U = FTD->getTemplatedDecl();

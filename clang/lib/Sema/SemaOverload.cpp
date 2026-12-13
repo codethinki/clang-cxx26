@@ -10968,9 +10968,15 @@ Sema::AddArgumentDependentLookupCandidates(DeclarationName Name,
         Fns.erase(FunTmpl);
     }
 
+  // A macro found by argument-dependent lookup is a candidate of an operator
+  // expression, never of a call 'name(...)' (see callSkipsExpressionMacros).
+  bool SkipMacros = Name.getNameKind() != DeclarationName::CXXOperatorName;
+
   // For each of the ADL candidates we found, add it to the overload
   // set.
   for (ADLResult::iterator I = Fns.begin(), E = Fns.end(); I != E; ++I) {
+    if (SkipMacros && IsExpressionMacro(*I))
+      continue;
     DeclAccessPair FoundDecl = DeclAccessPair::make(*I, AS_none);
 
     if (FunctionDecl *FD = dyn_cast<FunctionDecl>(*I)) {
@@ -14880,6 +14886,29 @@ static void AddOverloadedCallCandidate(Sema &S,
   assert(!KnownValid && "unhandled case in overloaded call candidate");
 }
 
+/// Whether the call whose callee is \p ULE leaves out the expression macros
+/// the callee names. A call 'name(...)' never selects a macro, even one its
+/// lookup found next to functions (a fork rule: P4380R1 gives none). Only the
+/// callee of an invocation 'name!(...)' (Sema::BuildMacroCallee) names macros
+/// alone and without argument-dependent lookup; an operator's macros are
+/// candidates of the operator expression.
+static bool callSkipsExpressionMacros(const UnresolvedLookupExpr *ULE) {
+  if (ULE->getName().getNameKind() == DeclarationName::CXXOperatorName)
+    return false;
+  return ULE->requiresADL() ||
+         llvm::any_of(ULE->decls(), [](const NamedDecl *D) {
+           return !Sema::IsExpressionMacro(D);
+         });
+}
+
+/// Whether the call whose callee is \p ULE found only expression macros by
+/// ordinary lookup, and so names nothing unless argument-dependent lookup
+/// finds a function.
+static bool callFoundOnlyExpressionMacros(const UnresolvedLookupExpr *ULE) {
+  return ULE->getNumDecls() && callSkipsExpressionMacros(ULE) &&
+         llvm::all_of(ULE->decls(), Sema::IsExpressionMacro);
+}
+
 void Sema::AddOverloadedCallCandidates(UnresolvedLookupExpr *ULE,
                                        ArrayRef<Expr *> Args,
                                        OverloadCandidateSet &CandidateSet,
@@ -14922,11 +14951,15 @@ void Sema::AddOverloadedCallCandidates(UnresolvedLookupExpr *ULE,
     ExplicitTemplateArgs = &TABuffer;
   }
 
+  bool SkipMacros = callSkipsExpressionMacros(ULE);
   for (UnresolvedLookupExpr::decls_iterator I = ULE->decls_begin(),
-         E = ULE->decls_end(); I != E; ++I)
+         E = ULE->decls_end(); I != E; ++I) {
+    if (SkipMacros && IsExpressionMacro(*I))
+      continue;
     AddOverloadedCallCandidate(*this, I.getPair(), ExplicitTemplateArgs, Args,
                                CandidateSet, PartialOverloading,
                                /*KnownValid*/ true);
+  }
 
   if (ULE->requiresADL())
     AddArgumentDependentLookupCandidates(ULE->getName(), ULE->getExprLoc(),
@@ -15495,6 +15528,14 @@ static ExprResult FinishOverloadedCallExpr(Sema &SemaRef, Scope *S, Expr *Fn,
   }
 
   case OR_No_Viable_Function: {
+    // Ordinary lookup found only macros, which a call never selects, and
+    // argument-dependent lookup found no function.
+    if (CandidateSet->empty() && callFoundOnlyExpressionMacros(ULE)) {
+      SemaRef.Diag(ULE->getNameLoc(), diag::err_macro_requires_invocation)
+          << ULE->getName() << (ULE->getName().getAsString() + "!(...)");
+      return ExprError();
+    }
+
     SourceLocation MatchResultTypeLoc =
         SemaRef.getPotentialMatchResultTypeLoc(ULE->getNameLoc());
     if (CandidateSet->empty() && MatchResultTypeLoc.isValid()) {
