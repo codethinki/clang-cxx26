@@ -18,6 +18,7 @@ is committed.
 
 | Macro | Modelled on | Produces | Demo command |
 | --- | --- | --- | --- |
-| (added as each example lands) | | | |
+| `bitflags!` | Rust `bitflags!` | a flag-set struct with `\| & ^ ~`, `contains`, constants and a `std::formatter` (`bitflags.h`) | `demo_bitflags` |
+| (the rest are added as each example lands) | | | |
 
 `demo/hello_kit.cpp` is the smoke test of `macro_kit`.

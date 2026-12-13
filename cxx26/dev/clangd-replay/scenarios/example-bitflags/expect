@@ -1,0 +1,30 @@
+# bitflags!: each flag name is an enumMember (declaration, readonly) where it is
+# declared and where a later value names it; a use in user code is a constant too.
+semantic-tokens must-contain 3:40:4:enumMember:declaration,definition,readonly
+semantic-tokens must-contain 3:55:5:enumMember:declaration,definition,readonly
+semantic-tokens must-contain 3:71:4:enumMember:declaration,definition,readonly
+semantic-tokens must-contain 3:86:3:enumMember:declaration,definition,readonly
+semantic-tokens must-contain 3:92:4:enumMember:readonly
+semantic-tokens must-contain 5:41:4:variable:readonly,static
+semantic-tokens never-contain 3:40:4:variable
+semantic-tokens never-contain 3:92:4:variable
+# Hover on a flag in user code shows its declaration.
+hover-flag-use must-contain static-property `permissions::read`
+hover-flag-use must-contain Type: `const permissions`
+hover-flag-use must-contain constexpr permissions read
+hover-flag-use never-contain NOTHING
+# The valid file has no diagnostics (the macro's own checks stay silent).
+diagnostics must-contain 0 diagnostics
+diagnostics never-contain reported an error
+diagnostics never-contain static assertion
+# Completing inside a value finds the earlier flag; the macro adds none of its own.
+completion-in-value must read edits= insertText=read kind=10 detail= documentation=
+completion-in-value never mask_
+completion-in-value never-contain hx_
+# After 'permissions::' the flags are offered, and the private field is not.
+completion-flag-scope must read edits= insertText=read kind=10 detail= documentation=
+completion-flag-scope must write edits= insertText=write kind=10 detail= documentation=
+completion-flag-scope must exec edits= insertText=exec kind=10 detail= documentation=
+completion-flag-scope must all edits= insertText=all kind=10 detail= documentation=
+completion-flag-scope never bits_ edits= insertText=bits_ kind=5 detail= documentation=
+completion-flag-scope never-contain bits_

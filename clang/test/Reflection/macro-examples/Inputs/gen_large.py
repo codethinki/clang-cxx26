@@ -3,10 +3,30 @@
 
     gen_large.py <example> <count>
 
-Each example task adds its own subcommand; none exist yet.
+Each example task adds its own subcommand.
 """
 import argparse
 import sys
+
+
+def bitflags(count):
+    """One bitflags! of `count` (at most 64) single-bit flags on std::uint64_t,
+    and a last flag 'all' that ORs every one of them."""
+    if count > 64:
+        sys.exit("bitflags holds at most 64 single-bit flags")
+    names = ["flag%d" % i for i in range(count)]
+    flags = ["%s = 1ull << %d" % (n, i) for i, n in enumerate(names)]
+    flags.append("all = " + (" | ".join(names) if names else "0"))
+    out = ["#include <bitflags.h>", "#include <cstdint>", "",
+           "bitflags!(large_set : std::uint64_t {"]
+    out += ["    %s," % f for f in flags]
+    out += ["});", ""]
+    if count:
+        out.append("static_assert(large_set::%s.bits() == 1ull << %d);" % (names[-1], count - 1))
+    out.append("static_assert(large_set::all.bits() == %s);" %
+               ("~0ull" if count == 64 else "(1ull << %d) - 1" % count if count else "0ull"))
+    out.append("static_assert(sizeof(large_set) == 8);")
+    return "\n".join(out) + "\n"
 
 
 def main(argv):
@@ -14,7 +34,11 @@ def main(argv):
         description="Print a generated stress .cpp for an expression-macro example.")
     sub = parser.add_subparsers(dest="example", metavar="<example>")
     sub.required = True
-    parser.parse_args(argv)
+    p = sub.add_parser("bitflags", help="a bitflags! with <count> single-bit flags")
+    p.add_argument("count", type=int)
+    args = parser.parse_args(argv)
+    if args.example == "bitflags":
+        sys.stdout.write(bitflags(args.count))
     return 0
 
 

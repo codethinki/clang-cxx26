@@ -43,3 +43,4 @@ function(add_macro_example name)
 endfunction()
 
 add_macro_example(hello_kit)
+add_macro_example(bitflags)
