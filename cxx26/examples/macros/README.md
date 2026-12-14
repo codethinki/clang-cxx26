@@ -40,6 +40,9 @@ below is one the examples ran into. K items are the planned API changes
 
 ### Limits of today's API
 
+K items and their tracking issues: K1, K2, K11 are #558; K3, K8, K9, K10 are #559; K4 is #560;
+K5, K6 are #561; K7 is #562.
+
 - K1: `true`, `false`, `null` and numbers have no role (`json!`); slice 1 adds them.
 - K2: roles are lost while the macro reports an error. `html!(<ul class="a"></ol>)`
   shows `unknown:dependentName` for `ul` and `ol`. Seen in `qty!`, `json!`, `html!`,
@@ -92,10 +95,12 @@ below is one the examples ran into. K items are the planned API changes
 - At a declaration-position invocation the macro name is highlighted `function`, not `macro` (`grammar!`; issue to be filed).
 - Cost on large inputs, measured with `cxx26/dev/macro-examples/measure-clangd.sh`
   (`clangd --check`; every figure is a delta over the same file with the invocations replaced by a string):
-  `sql!` with 100 WHERE comparisons costs about +148 s (151 s against 3.5 s), while plain clang takes 2.7 s,
-  and it grows superlinearly (+0.3 s at 10 comparisons, +4.3 s at 50, about +150 s at 100);
-  `grammar!` with 60 rules costs +4.4 s. Every other example stays under +0.7 s at its large-input size
-  (issue to be filed).
+  `sql!` with 100 WHERE comparisons costs +148 s (151 s against 3.5 s), while plain clang takes 2.7 s for
+  the file. In an earlier run the cost grew superlinearly (+0.3 s at 10 comparisons, +4.3 s at 50).
+  `grammar!` with 60 rules costs +4.4 s. Every other example stays under +0.7 s at its large-input size.
+  A probe on the 100-comparison file (2026-12-14) put 146 s of a 149 s run in clangd's "Building AST" phase,
+  with a peak of about 320 MB for both clang and clangd, so the time is spent in the AST build, not in
+  role remarks or memory (issue to be filed).
 
 ### Lexing traps
 
