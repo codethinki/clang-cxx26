@@ -49,6 +49,9 @@
 #pragma GCC diagnostic ignored "-Wformat-extra-args"
 #endif // __MINGW32__
 
+// The dbghelp function pointer types have C language linkage, like the
+// declarations in <dbghelp.h>.
+extern "C" {
 typedef BOOL(__stdcall *PREAD_PROCESS_MEMORY_ROUTINE64)(
     HANDLE hProcess, DWORD64 qwBaseAddress, PVOID lpBuffer, DWORD nSize,
     LPDWORD lpNumberOfBytesRead);
@@ -104,6 +107,7 @@ typedef BOOL(WINAPI *fpEnumerateLoadedModules)(HANDLE,
                                                PENUMLOADED_MODULES_CALLBACK64,
                                                PVOID);
 static fpEnumerateLoadedModules fEnumerateLoadedModules;
+} // extern "C"
 
 static bool isDebugHelpInitialized() {
   return fStackWalk64 && fSymInitialize && fSymSetOptions && fMiniDumpWriteDump;
@@ -141,8 +145,13 @@ static bool load64BitDebugHelp(void) {
 using namespace llvm;
 
 // Forward declare.
+// Callbacks passed to Win32 APIs need C language linkage.
+extern "C" {
 static LONG WINAPI LLVMUnhandledExceptionFilter(LPEXCEPTION_POINTERS ep);
 static BOOL WINAPI LLVMConsoleCtrlHandler(DWORD dwCtrlType);
+static BOOL CALLBACK findModuleCallback(PCSTR ModuleName, DWORD64 ModuleBase,
+                                        ULONG ModuleSize, void *VoidData);
+}
 
 // The function to call if ctrl-c is pressed.
 static void (*InterruptFunction)() = 0;

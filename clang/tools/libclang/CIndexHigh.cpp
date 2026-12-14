@@ -142,6 +142,8 @@ static SourceLocation getFileSpellingLoc(SourceManager &SM,
   return SpellLoc;
 }
 
+// Passed as a CXCursorVisitor, which has C language linkage.
+extern "C" {
 static enum CXChildVisitResult findFileIdRefVisit(CXCursor cursor,
                                                   CXCursor parent,
                                                   CXClientData client_data) {
@@ -209,6 +211,7 @@ static enum CXChildVisitResult findFileIdRefVisit(CXCursor cursor,
   }
   return CXChildVisit_Recurse;
 }
+} // extern "C"
 
 static bool findIdRefsInFile(CXTranslationUnit TU, CXCursor declCursor,
                              const FileEntry *File,
@@ -260,6 +263,8 @@ struct FindFileMacroRefVisitData {
 
 } // anonymous namespace
 
+// Passed as a CXCursorVisitor, which has C language linkage.
+extern "C" {
 static enum CXChildVisitResult findFileMacroRefVisit(CXCursor cursor,
                                                      CXCursor parent,
                                                      CXClientData client_data) {
@@ -303,6 +308,7 @@ static enum CXChildVisitResult findFileMacroRefVisit(CXCursor cursor,
     return CXChildVisit_Break;
   return CXChildVisit_Continue;
 }
+} // extern "C"
 
 static bool findMacroRefsInFile(CXTranslationUnit TU, CXCursor Cursor,
                                 const FileEntry *File,
@@ -369,15 +375,19 @@ struct FindFileIncludesVisitor {
       return CXChildVisit_Break;
     return CXChildVisit_Continue;
   }
-
-  static enum CXChildVisitResult visit(CXCursor cursor, CXCursor parent,
-                                       CXClientData client_data) {
-    return static_cast<FindFileIncludesVisitor*>(client_data)->
-                                                          visit(cursor, parent);
-  }
 };
 
 } // anonymous namespace
+
+// Passed as a CXCursorVisitor, which has C language linkage.
+extern "C" {
+static enum CXChildVisitResult findFileIncludesVisit(CXCursor cursor,
+                                                     CXCursor parent,
+                                                     CXClientData client_data) {
+  return static_cast<FindFileIncludesVisitor *>(client_data)
+      ->visit(cursor, parent);
+}
+} // extern "C"
 
 static bool findIncludesInFile(CXTranslationUnit TU, const FileEntry *File,
                                CXCursorAndRangeVisitor Visitor) {
@@ -391,12 +401,10 @@ static bool findIncludesInFile(CXTranslationUnit TU, const FileEntry *File,
   FindFileIncludesVisitor IncludesVisitor(*Unit, File, Visitor);
 
   SourceRange Range(SM.getLocForStartOfFile(FID), SM.getLocForEndOfFile(FID));
-  CursorVisitor InclusionCursorsVisitor(TU,
-                                        FindFileIncludesVisitor::visit,
+  CursorVisitor InclusionCursorsVisitor(TU, findFileIncludesVisit,
                                         &IncludesVisitor,
                                         /*VisitPreprocessorLast=*/false,
-                                        /*VisitIncludedEntities=*/false,
-                                        Range);
+                                        /*VisitIncludedEntities=*/false, Range);
   return InclusionCursorsVisitor.visitPreprocessedEntitiesInRegion();
 }
 

@@ -7819,9 +7819,12 @@ void clang_disposeTokens(CXTranslationUnit TU, CXToken *Tokens,
 // Token annotation APIs.
 //===----------------------------------------------------------------------===//
 
+// Passed as a CXCursorVisitor, which has C language linkage.
+extern "C" {
 static enum CXChildVisitResult AnnotateTokensVisitor(CXCursor cursor,
                                                      CXCursor parent,
                                                      CXClientData client_data);
+}
 static bool AnnotateTokensPostChildrenVisitor(CXCursor cursor,
                                               CXClientData client_data);
 
@@ -8376,12 +8379,15 @@ private:
 
 } // end anonymous namespace
 
+// Passed as a CXCursorVisitor, which has C language linkage.
+extern "C" {
 static CXChildVisitResult
 MarkMacroArgTokensVisitorDelegate(CXCursor cursor, CXCursor parent,
                                   CXClientData client_data) {
   return static_cast<MarkMacroArgTokensVisitor *>(client_data)
       ->visit(cursor, parent);
 }
+} // extern "C"
 
 /// Used by \c annotatePreprocessorTokens.
 /// \returns true if lexing was finished, false otherwise.
