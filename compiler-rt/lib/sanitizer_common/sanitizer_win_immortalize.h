@@ -36,26 +36,42 @@ __declspec(dllimport) int WINAPI InitOnceExecuteOnce(
 #  endif
 
 namespace __sanitizer {
+// InitOnceExecuteOnce takes an extern "C" callback. A function template cannot
+// have C language linkage, so one C-linkage trampoline dispatches to a
+// per-type construction function passed through the Parameter argument.
+struct immortalize_ctx {
+  void (*construct)(void* storage, void* arg);
+  void* storage;
+  void* arg;
+};
+
 template <class Ty>
-BOOL WINAPI immortalize_impl(PINIT_ONCE, PVOID storage_ptr, PVOID*) noexcept {
+void immortalize_construct(void* storage, void*) {
   // Ty must provide a placement new operator
-  new (storage_ptr) Ty();
-  return 1;
+  new (storage) Ty();
 }
 
 template <class Ty, typename Arg>
-BOOL WINAPI immortalize_impl(PINIT_ONCE, PVOID storage_ptr,
-                             PVOID* param) noexcept {
+void immortalize_construct_arg(void* storage, void* arg) {
   // Ty must provide a placement new operator
-  new (storage_ptr) Ty(*((Arg*)param));
+  new (storage) Ty(*static_cast<Arg*>(arg));
+}
+}  // namespace __sanitizer
+
+extern "C" inline BOOL WINAPI __sanitizer_immortalize_trampoline(
+    PINIT_ONCE, PVOID param, PVOID*) noexcept {
+  auto* ctx = static_cast<__sanitizer::immortalize_ctx*>(param);
+  ctx->construct(ctx->storage, ctx->arg);
   return 1;
 }
 
+namespace __sanitizer {
 template <class Ty>
 Ty& immortalize() {  // return a reference to an object that will live forever
   static INIT_ONCE flag;
   alignas(Ty) static unsigned char storage[sizeof(Ty)];
-  InitOnceExecuteOnce(&flag, immortalize_impl<Ty>, &storage, nullptr);
+  immortalize_ctx ctx{immortalize_construct<Ty>, &storage, nullptr};
+  InitOnceExecuteOnce(&flag, __sanitizer_immortalize_trampoline, &ctx, nullptr);
   return reinterpret_cast<Ty&>(storage);
 }
 
@@ -64,7 +80,8 @@ Ty& immortalize(
     Arg arg) {  // return a reference to an object that will live forever
   static INIT_ONCE flag;
   alignas(Ty) static unsigned char storage[sizeof(Ty)];
-  InitOnceExecuteOnce(&flag, immortalize_impl<Ty, Arg>, &storage, &arg);
+  immortalize_ctx ctx{immortalize_construct_arg<Ty, Arg>, &storage, &arg};
+  InitOnceExecuteOnce(&flag, __sanitizer_immortalize_trampoline, &ctx, nullptr);
   return reinterpret_cast<Ty&>(storage);
 }
 }  // namespace __sanitizer
