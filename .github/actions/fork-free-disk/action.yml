@@ -1,0 +1,14 @@
+name: 'Free Disk Space'
+description: 'Removes preinstalled toolchains the build does not need (about 30 GB on ubuntu-24.04)'
+
+runs:
+  using: "composite"
+  steps:
+    - name: Remove unused toolchains
+      shell: bash
+      run: |
+        df -h /
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+          /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/share/swift
+        sudo docker image prune --all --force > /dev/null || true
+        df -h /

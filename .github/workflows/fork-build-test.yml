@@ -1,0 +1,45 @@
+# Entry point of this fork's build and test CI (layout follows codethinki/cth:
+# entry workflow -> per-OS pipeline -> composite actions in .github/actions/fork-*).
+#
+# - Outside pull requests must build and test (required check).
+# - Our own pull requests are built and tested locally; the job is skipped,
+#   which counts as passing. Add the label `ci-build` to run it here anyway.
+# - Pushes to cxx26 build only, to keep the compiler cache warm for pull requests.
+name: Build & Test
+
+on:
+  pull_request:
+    branches: [cxx26]
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [cxx26]
+  workflow_dispatch:
+    inputs:
+      check_targets:
+        description: "Check targets to run (empty: selected from the last commit)"
+        required: false
+        type: string
+      lit_filter:
+        description: "Only run lit tests matching this regex (LIT_FILTER)"
+        required: false
+        type: string
+
+permissions: { contents: read, packages: write }
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      contains(github.event.pull_request.labels.*.name, 'ci-build')
+    uses: ./.github/workflows/fork-linux-pipeline.yml
+    with:
+      run_tests: ${{ github.event_name != 'push' }}
+      check_targets: ${{ inputs.check_targets || '' }}
+      lit_filter: ${{ inputs.lit_filter || '' }}
+    secrets: inherit

@@ -1,0 +1,42 @@
+name: 'Test clang'
+description: 'Runs the selected check targets (see .ci/fork/select_tests.py)'
+inputs:
+  check_targets:
+    description: 'Project check targets, run in full'
+    required: false
+    default: ''
+  runtime_check_targets:
+    description: 'Runtime check targets, run with runtime_lit_filter'
+    required: false
+    default: ''
+  runtime_lit_filter:
+    description: 'LIT_FILTER for the runtime check targets (changed test directories)'
+    required: false
+    default: ''
+  lit_filter:
+    description: 'Override: LIT_FILTER for all check targets'
+    required: false
+    default: ''
+
+runs:
+  using: "composite"
+  steps:
+    - name: Test projects
+      if: inputs.check_targets != ''
+      shell: bash
+      env:
+        TARGETS: ${{ inputs.check_targets }}
+        FILTER: ${{ inputs.lit_filter }}
+      run: |
+        if [ -n "$FILTER" ]; then export LIT_FILTER="$FILTER"; fi
+        ninja -C build -k 0 $TARGETS
+
+    - name: Test runtimes
+      if: inputs.runtime_check_targets != ''
+      shell: bash
+      env:
+        TARGETS: ${{ inputs.runtime_check_targets }}
+        FILTER: ${{ inputs.lit_filter || inputs.runtime_lit_filter }}
+      run: |
+        export LIT_FILTER="$FILTER"
+        ninja -C build -k 0 $TARGETS

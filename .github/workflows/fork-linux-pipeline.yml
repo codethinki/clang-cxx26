@@ -1,0 +1,58 @@
+name: Linux Pipeline
+
+on:
+  workflow_call:
+    inputs:
+      run_tests:
+        description: "Run the selected check targets after building"
+        required: true
+        type: boolean
+      check_targets:
+        description: "Override: check targets to run"
+        required: false
+        type: string
+        default: ""
+      lit_filter:
+        description: "Override: LIT_FILTER for all check targets"
+        required: false
+        type: string
+        default: ""
+
+permissions: { contents: read, packages: write }
+
+jobs:
+  build-test:
+    name: Build & Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Free disk space
+        uses: ./.github/actions/fork-free-disk
+
+      - name: Set up Linux
+        uses: ./.github/actions/fork-setup-linux
+
+      - name: Select tests
+        id: select
+        shell: bash
+        env:
+          CHECK_TARGETS_OVERRIDE: ${{ inputs.check_targets }}
+        run: python3 .ci/fork/select_tests.py >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        uses: ./.github/actions/fork-build-clang
+        with:
+          cache_prefix: linux
+
+      - name: Test
+        if: inputs.run_tests
+        uses: ./.github/actions/fork-test-clang
+        with:
+          check_targets: ${{ steps.select.outputs.check_targets }}
+          runtime_check_targets: ${{ steps.select.outputs.runtime_check_targets }}
+          runtime_lit_filter: ${{ steps.select.outputs.runtime_lit_filter }}
+          lit_filter: ${{ inputs.lit_filter }}
