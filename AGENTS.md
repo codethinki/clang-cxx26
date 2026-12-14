@@ -1,5 +1,20 @@
 # Codex Repository Context
 
+## This fork: codethinki/clang-cxx26
+
+This is a downstream fork of `spwn02/clang-cxx26`, used as the reference
+compiler for c+2. The rules in this section override the rest of this file
+where they conflict; everything below is upstream's and stays as it is.
+
+- Remotes: `origin` = `codethinki/clang-cxx26`, `upstream` = `spwn02/clang-cxx26`.
+- Every change into `cxx26` lands through a pull request, also our own. No issue required.
+- Required check: `Format check` (clang-format 23.1.5 on the changed lines). Run `git clang-format --diff <base>` before pushing.
+- Sign off every commit (`git commit -s`): the `DCO check` workflow requires it.
+- Upstream sync: merge `upstream/cxx26` into a branch, then open a pull request into `cxx26`. Never rewrite upstream history.
+- Keep fork changes small and separate, so upstream merges stay easy. Bugs that belong upstream: file them at `spwn02/clang-cxx26` with a repro, fix them here only if they block us, and offer the patch upstream.
+- Do not build the compiler in CI. Build and test locally.
+- The `Continue` / `Begin PXXXX` commands below refer to upstream's tracker; in this fork, act on them only when asked.
+
 ## Project Overview
 
 **CXX26 Clang** is an experimental LLVM fork implementing C++26 and earlier

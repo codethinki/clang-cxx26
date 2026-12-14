@@ -1,0 +1,38 @@
+# Required check for pull requests into this fork's cxx26 branch.
+# LLVM's own pr-code-format.yml only runs in llvm/llvm-project.
+# Checks only the lines the pull request changes (git clang-format).
+name: Format check
+
+on:
+  pull_request:
+    branches:
+      - cxx26
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  clang-format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout (merge commit and its base)
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Install clang-format
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fmt"
+          "$RUNNER_TEMP/fmt/bin/pip" install --quiet clang-format==23.1.5
+          echo "$RUNNER_TEMP/fmt/bin" >> "$GITHUB_PATH"
+
+      - name: Check changed lines
+        run: |
+          clang-format --version
+          git clang-format --diff HEAD~1 HEAD
