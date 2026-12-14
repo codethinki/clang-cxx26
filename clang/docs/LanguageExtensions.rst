@@ -1937,6 +1937,12 @@ identifier-only fallback, so the macro's candidates are available on the first r
 **Deviation note:** These APIs and their editor behavior are not specified by P2758 or P4380R1. They are a Clang fork
 extension pending a WG21 paper (drafts: ``cxx26/papers/``).
 
+The fork's example suite for these APIs is ``cxx26/examples/macros``: eleven expression and declaration macros
+(``bitflags!``, ``qty!``, ``json!``, ``html!``, ``format!``/``println!``, ``tex!``, ``sql!``, ``regex!``, ``grammar!``,
+``args!`` and ``tr!``) with its README, which lists what each produces and its known limits. It is not part of the
+library: the examples are user code in the global namespace, built separately (``-std=c++29`` and the fork's libc++),
+and nothing in ``<meta>`` or ``import std;`` depends on them.
+
 .. _do_expressions:
 
 Do Expressions (P2806)
