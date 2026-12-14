@@ -267,34 +267,6 @@ private:
       (void)mx::__note(at, message);
   }
 
-  // A word of a flag name: a name, or a number made of letters and digits
-  // (the '2' of --level-2, the '8' of --utf-8).
-  consteval bool is_word(std::size_t i) const {
-    if (is_name(i))
-      return true;
-    if (kd_[i] != std::meta::token_kind::literal)
-      return false;
-    for (const char* p = sp_[i]; *p != '\0'; ++p)
-      if (char c = *p; !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')))
-        return false;
-    return true;
-  }
-
-  // The name of a long flag at i, `word` or `word-word-...` written without
-  // a space: the tokens up to end that it covers are [i, the result), and
-  // `out` is its spelling.
-  consteval std::size_t read_long_name(std::size_t i, std::size_t end, std::string& out) const {
-    out = std::string(sp_[i]);
-    std::size_t j = i + 1;
-    while (j + 1 < end && ch_[j] == '-' && is_word(j + 1) && macro_kit::touching(t_[j - 1], t_[j]) &&
-           macro_kit::touching(t_[j], t_[j + 1])) {
-      out += '-';
-      out += sp_[j + 1];
-      j += 2;
-    }
-    return j;
-  }
-
   // The tokens [begin, end) are one entry, ended by the token `semi`.
   consteval void read_entry(std::size_t begin, std::size_t end, std::size_t semi) {
     entry_spec e;
@@ -318,7 +290,7 @@ private:
       std::string name;
       std::size_t next = i + 2;
       if (is_long) {
-        next = read_long_name(i + 1, end, name);
+        next = macro_kit::read_dashed_name(ts_, i + 1, name);
       } else {
         name = std::string(sp_[i + 1]);
       }

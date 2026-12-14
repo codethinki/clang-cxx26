@@ -47,8 +47,18 @@ consteval bool touching(std::meta::token a, std::meta::token b) {
          ea.line() == bb.line() && ea.column() == bb.column();
 }
 
+// A literal made only of letters and digits: 8, 2x.
+consteval bool is_alnum_number(std::meta::token t) {
+  if (std::meta::token_kind_of(t) != std::meta::token_kind::literal)
+    return false;
+  for (char c : spelling(t))
+    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')))
+      return false;
+  return true;
+}
+
 // Reads a name at ts[i], joined with any touching '-' and names after it
-// (data-id), into out. Returns the index after the name; when ts[i] is not a
+// (data-id), or numbers made of letters and digits (utf-8, level-2x), into out. Returns the index after the name; when ts[i] is not a
 // name, returns i and leaves out empty.
 consteval std::size_t read_dashed_name(std::meta::token_sequence ts,
                                        std::size_t i, std::string& out) {
@@ -57,7 +67,7 @@ consteval std::size_t read_dashed_name(std::meta::token_sequence ts,
     return i;
   out = spelling(ts[i]);
   std::size_t j = i + 1;
-  while (j + 1 < ts.size() && ts[j] == ^^{ - } && is_name(ts[j + 1]) &&
+  while (j + 1 < ts.size() && ts[j] == ^^{ - } && (is_name(ts[j + 1]) || is_alnum_number(ts[j + 1])) &&
          touching(ts[j - 1], ts[j]) && touching(ts[j], ts[j + 1])) {
     out += '-';
     out += spelling(ts[j + 1]);

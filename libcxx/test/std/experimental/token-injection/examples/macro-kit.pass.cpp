@@ -102,6 +102,9 @@ static_assert(!touching_run!(a - b));
 static_assert(same(dashed!(aria-label x), "aria-label|3"));
 static_assert(same(dashed!(solo x), "solo|1"));
 static_assert(same(dashed!(a - b), "a|1"));
+static_assert(same(dashed!(utf-8 x), "utf-8|3"));
+static_assert(same(dashed!(level-2x-up x), "level-2x-up|5"));
+static_assert(same(dashed!(utf - 8), "utf|1"));
 
 static_assert(is_name_probe!(name));
 static_assert(is_name_probe!(class));
