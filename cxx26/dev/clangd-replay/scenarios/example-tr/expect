@@ -1,0 +1,44 @@
+# tr!: each key segment is an enum constant and each argument name a
+# parameter, in a plain invocation and inside a preprocessor macro argument.
+# (Without the role the segment has no token at all.)
+semantic-tokens must-contain 4:25:8:enumMember:
+semantic-tokens must-contain 4:34:5:enumMember:
+semantic-tokens must-contain 4:41:4:parameter:
+semantic-tokens must-contain 11:33:4:enumMember:
+semantic-tokens must-contain 11:38:5:enumMember:
+semantic-tokens must-contain 11:45:5:parameter:
+semantic-tokens never-contain 4:25:8:unknown
+semantic-tokens never-contain 4:41:4:unknown
+semantic-tokens never-contain 11:33:4:unknown
+# An invocation with an error gets no roles (today): its key stays a name the
+# editor cannot resolve.
+semantic-tokens must-contain 5:30:8:unknown:dependentName
+semantic-tokens never-contain 5:30:8:enumMember
+# The missing argument is reported at the whole key, with its fix; the valid
+# lines (plain, and inside a preprocessor macro argument) are silent.
+diagnostics must-contain 1:5:30-44:Missing argument 'name' for 'greeting.hello' (fix available)
+diagnostics must-contain 1:6:34-35:Expected a key segment
+diagnostics never-contain 1:4:
+diagnostics never-contain 1:11:
+diagnostics never-contain Unknown message key
+diagnostics never-contain Malformed placeholder
+# The quick fix inserts the argument after the key.
+quickfix-missing must-contain insert ', name = '
+quickfix-missing must-contain 5:44-5:44=>, name = 
+quickfix-missing never-contain change 'greeting.hello'
+# After `cart.`: the segments under cart, with the message text as the
+# documentation of a final one, and nothing from under greeting.
+completion-segment must items edits= insertText=items kind=12 detail=message documentation={count} items in your cart
+completion-segment must empty edits= insertText=empty kind=12 detail=message documentation=Your cart is empty
+completion-segment never hello edits= insertText=hello kind=12 detail=message documentation=Hello, {name}!
+completion-segment never-contain insertText=greeting
+completion-segment never-contain insertText=cart
+# Inside the empty parentheses: the first segments, as groups.
+completion-first must greeting edits= insertText=greeting kind=12 detail=message group documentation=
+completion-first must cart edits= insertText=cart kind=12 detail=message group documentation=
+completion-first never-contain insertText=items
+completion-first never-contain insertText=empty
+# In an argument's expression: ordinary C++ completion offers the variable,
+# and the macro offers no candidate of its own.
+completion-in-arg must counter edits= insertText=counter kind=6 detail= documentation=
+completion-in-arg never-contain detail=message

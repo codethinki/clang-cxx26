@@ -52,6 +52,7 @@ add_macro_example(tex)
 add_macro_example(sql)
 add_macro_example(regex)
 add_macro_example(grammar)
+add_macro_example(tr)
 
 # args! is built on Lyra: its demo and its run cases link it.
 add_macro_example(args)

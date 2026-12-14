@@ -403,6 +403,39 @@ def args_example(count):
     return "\n".join(out) + "\n"
 
 
+def tr(count):
+    """One catalog of `count` keys in groups of ten (`group<g>.msg<i>`), every
+    third text with a {name} placeholder and every seventh with two, and 20
+    invocations spread over the catalog, in functions, each checked to be a
+    std::string."""
+    entries = []
+    uses = {}
+    for i in range(count):
+        key = "group%d.msg%d" % (i // 10, i % 10)
+        kind = i % 21
+        if kind % 7 == 0 and kind != 0:
+            text, names = "{x} of {y} (%d)" % i, ["x", "y"]
+        elif i % 3 == 0:
+            text, names = "message %d for {who}" % i, ["who"]
+        else:
+            text, names = "message %d" % i, []
+        entries.append('    {"%s", "%s"},' % (key, text))
+        uses[i] = (key, names)
+    out = ["#include <tr.h>", "#include <string>", "#include <type_traits>", "",
+           "inline constexpr i18n::catalog messages = {"]
+    out += entries
+    out += ["};", ""]
+    invocations = min(20, count)
+    for n in range(invocations):
+        i = count - 1 if n == invocations - 1 else (n * 37) % count
+        key, names = uses[i]
+        args = "".join(", %s = %d" % (name, k) for k, name in enumerate(names))
+        out.append("std::string use%d() { return tr!<messages>(%s%s); }" % (n, key, args))
+    out.append("")
+    out.append("static_assert(std::is_same_v<decltype(use0()), std::string>);")
+    return "\n".join(out) + "\n"
+
+
 def main(argv):
     parser = argparse.ArgumentParser(
         description="Print a generated stress .cpp for an expression-macro example.")
@@ -428,6 +461,8 @@ def main(argv):
     p.add_argument("count", type=int)
     p = sub.add_parser("args", help="an args! of <count> entries (at most 52) and a positional argument")
     p.add_argument("count", type=int)
+    p = sub.add_parser("tr", help="a catalog of <count> keys and 20 tr! invocations")
+    p.add_argument("count", type=int)
     args = parser.parse_args(argv)
     if args.example == "bitflags":
         sys.stdout.write(bitflags(args.count))
@@ -449,6 +484,8 @@ def main(argv):
         sys.stdout.write(grammar(args.count))
     elif args.example == "args":
         sys.stdout.write(args_example(args.count))
+    elif args.example == "tr":
+        sys.stdout.write(tr(args.count))
     return 0
 
 
