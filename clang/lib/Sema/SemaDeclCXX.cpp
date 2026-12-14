@@ -11352,7 +11352,11 @@ void Sema::MarkClassAllocationFunctionsReferenced(CXXRecordDecl *RD,
                 (T->isEnumeralType() && T->getAsTagDecl()->getIdentifier() &&
                  T->getAsTagDecl()->getName() == "align_val_t");
       }
-      if (Usual) {
+      // A deleted function needs no definition, and the definition of a
+      // constructor or destructor does not designate it
+      // ([dcl.fct.def.delete]p2): `void operator delete(void *) = delete;`
+      // stays valid in a class with user-provided constructors.
+      if (Usual && !FD->isDeleted()) {
         // The deallocation function of a virtual destructor is diagnosed where
         // the destructor is defined.
         if (VirtualDestructor || !DiagnoseUseOfDecl(FD, Loc))
