@@ -9,7 +9,7 @@ runs:
       shell: bash
       run: |
         sudo apt-get update
-        sudo apt-get install --yes ccache ninja-build clang-18 lld-18 m4 xz-utils zstd
+        sudo apt-get install --yes ccache ninja-build clang-18 lld-18 m4 xz-utils zstd python3-psutil
         echo "CC=/usr/lib/llvm-18/bin/clang" >> "$GITHUB_ENV"
         echo "CXX=/usr/lib/llvm-18/bin/clang++" >> "$GITHUB_ENV"
 
