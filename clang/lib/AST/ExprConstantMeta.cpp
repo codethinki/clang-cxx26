@@ -2947,14 +2947,13 @@ static bool macro_token_role(APValue &Result, ASTContext &C, MetaActions &Meta,
   // expansion, scratch space, or endpoints that are not a usable range)
   // records nothing and reports false; only API misuse fails evaluation.
   auto NotRecorded = [&] { return SetAndSucceed(Result, makeBool(C, false)); };
-  // A token that came through a preprocessor macro argument is spelled in the
-  // file: record the role at the spelling.
+  // A token written in the file inside a preprocessor macro argument, at any
+  // depth, is recorded at its spelling. Peel one argument expansion at a time:
+  // a token that reached the argument from a macro body (an object-like macro
+  // used in the argument) is still in a macro afterwards and records nothing.
   auto MapLocation = [&](SourceLocation Loc) {
-    if (Loc.isValid() && Loc.isMacroID()) {
-      if (!SM.isMacroArgExpansion(Loc))
-        return SourceLocation();
-      Loc = SM.getSpellingLoc(Loc);
-    }
+    while (Loc.isValid() && Loc.isMacroID() && SM.isMacroArgExpansion(Loc))
+      Loc = SM.getImmediateSpellingLoc(Loc);
     if (!Loc.isValid() || Loc.isMacroID() || SM.isWrittenInScratchSpace(Loc))
       return SourceLocation();
     return Loc;

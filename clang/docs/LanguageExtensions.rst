@@ -1907,7 +1907,8 @@ errors.
 ``declaration``, ``definition``, ``deprecated``, ``deduced``, ``readonly``, ``static_``, ``abstract``, ``virtual_``,
 ``dependent_name``, ``default_library``, ``used_as_mutable_reference``, ``used_as_mutable_pointer``,
 ``constructor_or_destructor``, ``user_defined``, ``function_scope``, ``class_scope``, ``file_scope`` and
-``global_scope``.
+``global_scope``. ``__role`` returns whether the role was recorded: a token written inside a preprocessor macro
+argument maps to its spelled location, and a token from a macro body, or with no usable position, records nothing.
 
 Roles travel through private ``-Rmacro-role`` remarks, which clangd intercepts and hides. clangd uses a role only for a
 successful expansion. If expansions assign different kinds or modifiers to the same token, clangd drops that role.
