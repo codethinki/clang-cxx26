@@ -294,8 +294,10 @@ template <typename N> bool to_integer(StringRef S, N &Num, unsigned Base = 0) {
 }
 
 namespace detail {
-template <typename N>
-inline bool to_float(const Twine &T, N &Num, N (*StrTo)(const char *, char **)) {
+// StrTo is generic: whether strtof and friends have C or C++ language linkage
+// is implementation-defined, and the two function types are distinct.
+template <typename N, typename StrToFn>
+inline bool to_float(const Twine &T, N &Num, StrToFn StrTo) {
   SmallString<32> Storage;
   StringRef S = T.toNullTerminatedStringRef(Storage);
   char *End;
