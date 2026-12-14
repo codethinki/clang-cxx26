@@ -5847,6 +5847,24 @@ TryReferenceInit(Sema &S, Expr *Init, QualType DeclType,
       return ICS;
     }
 
+    // [dcl.init.ref]p5.4.1 (CWG2801): the result of the conversion function
+    // direct-initializes the reference, so T1 shall not be reference-related
+    // to its type either when the reference cannot bind to it directly (as
+    // in binding 'const int *&&' through 'operator int *()'). Initialization
+    // rejects that too, so the candidate must not be viable. Class types keep
+    // their pre-CWG2801 behavior (cv-qualifiers of a class prvalue).
+    if (const auto *Conv =
+            dyn_cast<CXXConversionDecl>(ICS.UserDefined.ConversionFunction);
+        Conv && !T1->isRecordType()) {
+      QualType T3 = Conv->getReturnType().getNonReferenceType();
+      if (S.CompareReferenceRelationship(DeclLoc, T1, T3) ==
+              Sema::Ref_Related &&
+          DiffersOnlyInCVRQualifiers(S.Context, T1, T3)) {
+        ICS.setBad(BadConversionSequence::no_conversion, Init, DeclType);
+        return ICS;
+      }
+    }
+
     ICS.UserDefined.After.ReferenceBinding = true;
     ICS.UserDefined.After.IsLvalueReference = !isRValRef;
     ICS.UserDefined.After.BindsToFunctionLvalue = false;
