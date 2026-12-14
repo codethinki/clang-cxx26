@@ -1,0 +1,50 @@
+# grammar!: each rule name is a class declaration where it is defined, and a
+# plain class (no declaration) where another rule uses it, the same as the C++
+# struct it makes; user code naming calc::term colours the same.
+semantic-tokens must-contain 3:3:4:class:declaration,definition
+semantic-tokens must-contain 4:3:4:class:declaration,definition
+semantic-tokens must-contain 5:3:6:class:declaration,definition
+semantic-tokens must-contain 6:3:6:class:declaration,definition
+semantic-tokens must-contain 3:12:4:class:globalScope
+semantic-tokens must-contain 3:30:4:class:globalScope
+semantic-tokens must-contain 4:12:6:class:globalScope
+semantic-tokens must-contain 5:25:4:class:globalScope
+semantic-tokens must-contain 8:7:4:class:globalScope
+semantic-tokens never-contain 3:12:4:class:declaration
+semantic-tokens never-contain 3:3:4:unknown
+semantic-tokens never-contain 8:7:4:unknown
+# Go-to-definition from user code reaches the rule's definition in the grammar.
+definition-user-code must-contain 1 results
+definition-user-code must-contain 4:3
+definition-user-code never-contain 3:12
+# Today (a gap): from a rule token inside the grammar the editor finds no
+# symbol, as for any class name a declaration macro makes (go-to-definition on
+# a use, rename at the definition).
+definition-rule-use must-contain 0 results
+definition-rule-use never-contain 4:3
+rename-in-grammar must-contain no symbol at the given location
+rename-in-grammar never-contain edits
+# Renaming term from user code edits exactly the user's own tokens: the
+# definition, the two uses in the grammar and calc::term; none in the header
+# and none twice.
+rename-user-code must-contain 4 edits
+rename-user-code must-contain 3:12
+rename-user-code must-contain 3:30
+rename-user-code must-contain 4:3
+rename-user-code must-contain 8:7
+rename-user-code never-contain 5:
+rename-user-code never-contain grammar.h
+# The undefined rules are reported where they are, with the fix for the near
+# one; the valid grammar has none.
+diagnostics must-contain 1:10:24-28:Undefined rule 'trem'; did you mean 'term'? (fix available)
+diagnostics must-contain 1:11:24-26:Undefined rule 'te'
+diagnostics never-contain Suspicious
+diagnostics never-contain never used
+# Completing a rule use: the rules that would not make it left recursive; the
+# rule itself is not offered.
+completion-in-rule must term edits= insertText=term kind=7 detail=rule documentation=
+completion-in-rule never expr edits= insertText=expr kind=7 detail=rule documentation=
+# 'a = te' where 'b = a ...' reaches a without consuming input: neither a nor b.
+completion-left-recursive must c edits= insertText=c kind=7 detail=rule documentation=
+completion-left-recursive never a edits= insertText=a kind=7 detail=rule documentation=
+completion-left-recursive never b edits= insertText=b kind=7 detail=rule documentation=

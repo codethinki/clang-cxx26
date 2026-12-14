@@ -1,0 +1,71 @@
+[
+ {
+  "line": 1,
+  "col": 0,
+  "request": "textDocument/semanticTokens/full",
+  "legend": true,
+  "label": "semantic-tokens",
+  "pre": 4000,
+  "wait": 500
+ },
+ {
+  "line": 3,
+  "col": 11,
+  "label": "definition-rule-use",
+  "pre": 300,
+  "wait": 500,
+  "request": "textDocument/definition"
+ },
+ {
+  "line": 8,
+  "col": 8,
+  "label": "definition-user-code",
+  "pre": 300,
+  "wait": 500,
+  "request": "textDocument/definition"
+ },
+ {
+  "line": 8,
+  "col": 8,
+  "label": "rename-user-code",
+  "pre": 300,
+  "wait": 500,
+  "request": "textDocument/rename",
+  "newName": "product"
+ },
+ {
+  "line": 4,
+  "col": 3,
+  "label": "rename-in-grammar",
+  "pre": 300,
+  "wait": 500,
+  "request": "textDocument/rename",
+  "newName": "product"
+ },
+ {
+  "line": 1,
+  "col": 0,
+  "diagnostics": "diagnostics",
+  "relatedInformation": true,
+  "pre": 300,
+  "wait": 300
+ },
+ {
+  "line": 10,
+  "col": 27,
+  "label": "completion-in-rule",
+  "pre": 300,
+  "wait": 500,
+  "request": "textDocument/completion",
+  "match": ""
+ },
+ {
+  "line": 11,
+  "col": 25,
+  "request": "textDocument/completion",
+  "match": "",
+  "label": "completion-left-recursive",
+  "pre": 300,
+  "wait": 500
+ }
+]

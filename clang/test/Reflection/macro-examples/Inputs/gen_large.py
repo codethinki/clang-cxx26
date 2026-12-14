@@ -325,6 +325,44 @@ def regex(count):
     return "\n".join(out) + "\n"
 
 
+def grammar(count):
+    """One grammar! of `count` rules (at least 10): a chain, each rule a
+    literal, a choice of the next rule, a class repeated or (every tenth) a
+    parenthesized reference back ten rules, and a repetition of `, next`;
+    the last rule is a literal. The back references make a cycle of ten rules
+    every tenth rule, so those references are std::unique_ptr; and a check of
+    the type of the last rule."""
+    if count < 10:
+        sys.exit("grammar needs at least 10 rules")
+    rules = []
+    for i in range(count - 1):
+        alternatives = "r%d / ['a'-'z']+" % (i + 1)
+        if i % 10 == 9:
+            alternatives += ' / "(" r%d ")"' % (i - 9)
+        rules.append('  r%d = "t%d" (%s) ("," r%d)*;' % (i, i, alternatives, i + 1))
+    rules.append('  r%d = "end";' % (count - 1))
+    return "\n".join([
+        "#include <grammar.h>",
+        "#include <memory>",
+        "#include <string_view>",
+        "#include <tuple>",
+        "#include <type_traits>",
+        "#include <variant>",
+        "#include <vector>",
+        "",
+        "grammar!(large {",
+    ] + rules + [
+        "});",
+        "",
+        "static_assert(std::is_same_v<decltype(large::r%d::value), std::string_view>);" % (count - 1),
+        "static_assert(std::is_same_v<decltype(large::parse_r0(\"\"))::value_type, large::r0>);",
+        "static_assert(std::is_same_v<std::tuple_element_t<1, decltype(large::r9::value)>,",
+        "                             std::variant<large::r10, std::vector<std::string_view>,",
+        "                                          std::tuple<std::string_view, std::unique_ptr<large::r0>,",
+        "                                                     std::string_view>>>);",
+    ]) + "\n"
+
+
 def main(argv):
     parser = argparse.ArgumentParser(
         description="Print a generated stress .cpp for an expression-macro example.")
@@ -346,6 +384,8 @@ def main(argv):
     p.add_argument("count", type=int)
     p = sub.add_parser("regex", help="a regex! of <count> named groups, 10 characters each")
     p.add_argument("count", type=int)
+    p = sub.add_parser("grammar", help="a grammar! of <count> rules (at least 10) in a chain, with cycles")
+    p.add_argument("count", type=int)
     args = parser.parse_args(argv)
     if args.example == "bitflags":
         sys.stdout.write(bitflags(args.count))
@@ -363,6 +403,8 @@ def main(argv):
         sys.stdout.write(sql(args.count))
     elif args.example == "regex":
         sys.stdout.write(regex(args.count))
+    elif args.example == "grammar":
+        sys.stdout.write(grammar(args.count))
     return 0
 
 
