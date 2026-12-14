@@ -36,7 +36,7 @@ is committed.
 
 The examples are user code written against the API as it is today. Each limit
 below is one the examples ran into. K items are the planned API changes
-(K1-K11); a limit marked "(issue to be filed)" has no issue yet.
+(K1-K11). A number such as #570 is the issue that tracks a limit with no K item.
 
 ### Limits of today's API
 
@@ -67,19 +67,19 @@ K5, K6 are #561; K7 is #562.
   `grammar!(calc { expr = trem; term = "x"; }); calc::term t;` also reports `calc` undeclared;
   `args!` with a duplicate flag gives five errors on two lines.
 - No K item: a macro cannot emit declarations outside its scope (`queue_injection` is refused),
-  so `bitflags!` uses one constrained partial specialization of `std::formatter`.
-- No K item: a splice does not group. `\(v) == x` mis-parses for `v` = `a | b`; `bitflags!` works around it.
+  so `bitflags!` uses one constrained partial specialization of `std::formatter` (#578).
+- No K item: a splice does not group. `\(v) == x` mis-parses for `v` = `a | b`; `bitflags!` works around it (#583).
 - No K item: fix-its are token-anchored. There is no "insert before token" and no whitespace-aware remove
-  (`html!` duplicate attribute rewrites `"a" class="b"` as `"a"`; `sql!` inserts ` FROM` after `name`).
+  (`html!` duplicate attribute rewrites `"a" class="b"` as `"a"`; `sql!` inserts ` FROM` after `name`) (#575).
 - No K item: generated tokens point at the header. A flag named `bits` is reported inside `bitflags.h`
-  with "expanded from macro"; the type name token is highlighted as a constructor (`bitflags!`).
-- No K item: an empty invocation is refused before the macro runs. `bitflags!()` needs `ts = ^^{}` as default.
+  with "expanded from macro"; (#576); the type name token is highlighted as a constructor (`bitflags!`, #582).
+- No K item: an empty invocation is refused before the macro runs. `bitflags!()` needs `ts = ^^{}` as default (#574).
 - No K item: running out of constexpr steps is silent. `json!` with about 330 keys and `html!` built with
-  `std::string` fail with "did not produce a token sequence" and no mention of `-fconstexpr-steps`.
+  `std::string` fail with "did not produce a token sequence" and no mention of `-fconstexpr-steps` (#580).
 - No K item: a macro-time floating-point overflow has no message (`qty!(1e308 km)`).
-- No K item: a computed value has no source tokens, so it is not a hover or go-to target (`qty!`, `tex!` folded constants).
+- No K item: a computed value has no source tokens, so it is not a hover or go-to target (`qty!`, `tex!` folded constants) (#576).
 - No K item: the macro name prints its reflection argument as `^^(namespace)`:
-  `expression macro 'sql<^^(namespace)>' reported an error` (issue to be filed).
+  `expression macro 'sql<^^(namespace)>' reported an error` (#584).
 
 ### clangd bugs
 
@@ -88,19 +88,29 @@ K5, K6 are #561; K7 is #562.
   such as `count` in `-n --count <N: int>`). From user code they work. Repro:
   `mk_struct!(aa);` (a macro that emits `struct \(name) { int x; };`): 0 results at `aa`,
   while `mk_var!(bb);` (`int \(name) = 1;`) works. Rename at a rule definition token says
-  "there is no symbol at the given location" (issue to be filed).
+  "there is no symbol at the given location" (#570).
 - No completion for a token injected inside a local struct member declaration (`json!` works around it by
-  declaring an alias first). `o1!(cert_pa)`: clangd returns 0 items, clang returns `cert_path` (issue to be filed).
-- Completion right after `name!(...)` offers namespace-scope items where `f(...)` offers none (issue to be filed).
-- At a declaration-position invocation the macro name is highlighted `function`, not `macro` (`grammar!`; issue to be filed).
+  declaring an alias first). `o1!(cert_pa)`: clangd returns 0 items, clang returns `cert_path` (#569).
+- Completion right after `name!(...)` offers namespace-scope items where `f(...)` offers none (#572).
+- At a declaration-position invocation the macro name is highlighted `function`, not `macro` (`grammar!`; #582).
 - Cost on large inputs, measured with `cxx26/dev/macro-examples/measure-clangd.sh`
   (`clangd --check`; every figure is a delta over the same file with the invocations replaced by a string):
   `sql!` with 100 WHERE comparisons costs +148 s (151 s against 3.5 s), while plain clang takes 2.7 s for
   the file. In an earlier run the cost grew superlinearly (+0.3 s at 10 comparisons, +4.3 s at 50).
-  `grammar!` with 60 rules costs +4.4 s. Every other example stays under +0.7 s at its large-input size.
-  A probe on the 100-comparison file (2026-12-14) put 146 s of a 149 s run in clangd's "Building AST" phase,
-  with a peak of about 320 MB for both clang and clangd, so the time is spent in the AST build, not in
-  role remarks or memory (issue to be filed).
+  The cause (#571): three of clangd's default clang-tidy checks, `readability-misleading-indentation`,
+  `bugprone-unused-raii` and `bugprone-unused-return-value`, take time exponential in the nesting depth of a
+  braced initializer, and the result of `sql!` is a deeply nested aggregate. With ClangTidy removed in `.clangd`
+  the same file takes 3.91 s, and a hand-written nested aggregate at depth 22 takes 18 s in `bugprone-unused-raii`
+  alone. Workaround, in `.clangd`:
+
+      Diagnostics:
+        ClangTidy:
+          Remove: [readability-misleading-indentation, bugprone-unused-raii, bugprone-unused-return-value]
+
+  `grammar!` with 60 rules costs +4.4 s, which is the macro's own compile cost, not clangd's: plain clang takes
+  6.90 s on the same file, clangd 7.17 s with tidy and 7.31 s without, and a time trace puts it in template
+  instantiation of the generated parser, with 0.29 s of constexpr work in the macro (#577).
+  Every other example stays under +0.7 s at its large-input size.
 
 ### Lexing traps
 
@@ -111,32 +121,32 @@ K5, K6 are #561; K7 is #562.
 - `.404` is one pp-number, so `tr!<messages>(error.404)` reports `expected a key segment`.
 - `<:` is a digraph. `args!` `<: int>` (name omitted) gets the compiler's `expected ']'`.
 - `\u`, `\U`, `\N` start a universal-character-name. `tex!` `\upsilon`, `\Upsilon`, `\Nu` draw `-Wunicode` before
-  the macro runs (issue to be filed).
+  the macro runs (#585).
 - Lowercase `and`, `or`, `not` arrive as `&&`, `||`, `!`; `sql!` matches keywords by spelling.
 - Unbalanced braces are the compiler's error before the macro runs: `tex!(\sqrt{2)`.
 - A comma inside template arguments splits a value or argument (`json!`, `format!`, `tr!`).
-  `std::pair<int, int>{}` needs parentheses.
+  `std::pair<int, int>{}` needs parentheses (#568).
 
 ### Per-example limits
 
-- `bitflags!`: errors are `static_assert` text, with no did-you-mean or fix-it (`big = 1 << 9` on `std::uint8_t`).
+- `bitflags!`: errors are `static_assert` text, with no did-you-mean or fix-it (`big = 1 << 9` on `std::uint8_t`; #576).
   Declaration macros are namespace scope only (a local class cannot define friends or static members).
 - `qty!`: `3km` needs a space (see lexing).
-- `json!`: a missing comma is not told from an expression. In `{"a": 1 "b": 2}` the value reads as `1 "b": 2`.
+- `json!`: a missing comma is not told from an expression. In `{"a": 1 "b": 2}` the value reads as `1 "b": 2` (#568).
 - `html!`: a nested `html!` in a hole is escaped like any value. Only 16 attributes per start tag are checked for duplicates.
 - `format!` / `println!`: `{u.v}` with a named argument `u` is refused (it would evaluate `u` twice).
   Prefixed literals (`L"..."`, `u8"..."`) are refused. libc++ constexpr `std::format` fails when the output
-  reaches 256 characters and there is an argument, so the large test stays below that (issue to be filed).
+  reaches 256 characters and there is an argument, so the large test stays below that (#579).
 - `tex!`: a variable is one letter (`ab` is `a*b`). `tex!()` needs a default argument to reach the macro.
-- `sql!`: the macro's name prints its reflection argument as `^^(namespace)` (see above); lowercase `and`/`or`/`not` are matched by spelling.
+- `sql!`: the macro's name prints its reflection argument as `^^(namespace)` (see above, #584); lowercase `and`/`or`/`not` are matched by spelling.
 - `regex!`: a repeat of a group recurses once per iteration, so constant evaluation stops at a few hundred
   iterations (`-fconstexpr-depth`). `(a*)+` on `aa` gives group 1 = `aa` (ECMAScript), libc++'s `std::regex` an empty group.
   The header `regex.h` has the name of POSIX `<regex.h>`.
-- `grammar!`: renaming a rule leaves the `calc::parse_<rule>` callers behind. `parse_<rule>` is a function
+- `grammar!`: renaming a rule leaves the `calc::parse_<rule>` callers behind (#573). `parse_<rule>` is a function
   template, so `&calc::parse_expr` needs `<>`. By-value chains deeper than about 120 hit the template depth limit of 1024.
   Libc++ containers cost about 100 constexpr steps per operation, so the macro uses small raw arrays.
   The completion parse drops the grammar (no visible effect).
 - `args!`: with a positional argument, Lyra takes `--bogus` as its value (`{"prog", "--bogus"}` parses).
   Colliding member names (`--dry-run` and `--dry_run`) are left to clang's redeclaration error, located in the header.
 - `tr!`: the result is a run-time `std::string`, not a constant. `tr!<messages>()` reports through
-  `std::constexpr_error_str` with its notes. A comma inside `<>` in an argument splits it (see lexing).
+  `std::constexpr_error_str` with its notes. A comma inside `<>` in an argument splits it (see lexing, #568).
