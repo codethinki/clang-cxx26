@@ -1,0 +1,31 @@
+name: 'Set up Linux'
+description: 'Installs the host toolchain and builds (or restores) static MPFR/GMP'
+
+runs:
+  using: "composite"
+  steps:
+    # --- 1. host toolchain ---
+    - name: Install packages
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes ccache ninja-build clang-18 lld-18 m4 xz-utils zstd
+        echo "CC=/usr/lib/llvm-18/bin/clang" >> "$GITHUB_ENV"
+        echo "CXX=/usr/lib/llvm-18/bin/clang++" >> "$GITHUB_ENV"
+
+    # --- 2. MPFR/GMP (constexpr transcendental <cmath>, see cxx26/toolchain) ---
+    - name: Restore MPFR/GMP
+      id: mpfr
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/mpfr-gmp
+        key: mpfr-gmp-linux-${{ hashFiles('cxx26/toolchain/build-mpfr-gmp.sh') }}
+
+    - name: Build MPFR/GMP
+      if: steps.mpfr.outputs.cache-hit != 'true'
+      shell: bash
+      run: cxx26/toolchain/build-mpfr-gmp.sh "$RUNNER_TEMP/mpfr-gmp"
+
+    - name: Export MPFR/GMP prefix
+      shell: bash
+      run: echo "MPFR_PREFIX=$RUNNER_TEMP/mpfr-gmp" >> "$GITHUB_ENV"
