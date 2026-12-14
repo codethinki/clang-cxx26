@@ -58,8 +58,8 @@ void immortalize_construct_arg(void* storage, void* arg) {
 }
 }  // namespace __sanitizer
 
-extern "C" inline BOOL WINAPI __sanitizer_immortalize_trampoline(
-    PINIT_ONCE, PVOID param, PVOID*) noexcept {
+extern "C" inline BOOL WINAPI
+__sanitizer_immortalize_trampoline(PINIT_ONCE, PVOID param, PVOID*) noexcept {
   auto* ctx = static_cast<__sanitizer::immortalize_ctx*>(param);
   ctx->construct(ctx->storage, ctx->arg);
   return 1;
