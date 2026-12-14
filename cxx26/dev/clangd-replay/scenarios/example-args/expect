@@ -1,0 +1,59 @@
+# args!: each flag's tokens (the '-' or '--' and every word of the name) are a
+# field role, a property; the one-word name is also the member's declaration
+# (the user's own token), a dashed name only the role (its member is made by
+# std::meta::id, with no token of the user's); a positional name is a property
+# declaration; the namespace is a declaration; user code naming a member is a
+# property.
+semantic-tokens must-contain 4:7:3:namespace:declaration,globalScope
+semantic-tokens must-contain 5:3:1:property:
+semantic-tokens must-contain 5:4:1:property:
+semantic-tokens must-contain 5:6:2:property:
+semantic-tokens must-contain 5:8:7:property:declaration,classScope
+semantic-tokens must-contain 6:3:1:property:
+semantic-tokens must-contain 6:8:5:property:declaration,classScope
+semantic-tokens must-contain 7:3:2:property:
+semantic-tokens must-contain 7:5:3:property:
+semantic-tokens must-contain 7:8:1:property:
+semantic-tokens must-contain 7:9:3:property:
+semantic-tokens must-contain 8:4:5:property:declaration,classScope
+semantic-tokens must-contain 10:37:5:property:classScope
+semantic-tokens must-contain 10:47:7:property:classScope
+semantic-tokens never-contain 5:3:1:unknown
+semantic-tokens never-contain 7:5:3:unknown
+semantic-tokens never-contain 10:37:5:unknown
+# The dashed name's role covers its words and the '-' between them, but is no
+# declaration (today: the field has no token of the user's to declare at).
+semantic-tokens never-contain 7:5:3:property:declaration
+# An invocation with an error gets no roles (today).
+semantic-tokens never-contain 11:12:1:property
+# Go-to-definition from user code reaches the flag's name in the block: a
+# one-word flag at its own token, a positional at its name.
+definition-count must-contain 1 results
+definition-count must-contain 6:8
+definition-count never-contain 5:8
+definition-verbose must-contain 1 results
+definition-verbose must-contain 5:8
+definition-verbose never-contain 6:8
+definition-input must-contain 1 results
+definition-input must-contain 8:4
+definition-input never-contain 5:8
+# A dashed flag's member is made by std::meta::id: go-to-definition lands where
+# the macro makes it, in the header, not on the flag in the block.
+definition-dry-run must-contain 1 results
+definition-dry-run never-contain | 7:
+# Today (a gap): from a flag's name inside the invocation the editor finds no
+# symbol, as for any name a declaration macro makes.
+definition-in-invocation must-contain 0 results
+definition-in-invocation never-contain 6:8
+# The duplicate flag is reported at the second one with the first as related
+# information; the C++ error of the unfinished type at the user's token. The
+# valid block has none.
+diagnostics must-contain 1:11:32-33:Duplicate flag '-v' [related: First used here]
+diagnostics must-contain 1:12:27-28:Unknown type name 'i'
+diagnostics never-contain Duplicate flag '--verbose'
+diagnostics never-contain Expected a help string
+diagnostics never-contain Suspicious
+# Completing the type: the compiler's own candidates (the type is injected);
+# no statement keyword.
+completion-in-type must int edits= insertText=int kind=14 detail= documentation=
+completion-in-type never return edits= insertText=return kind=14 detail= documentation=

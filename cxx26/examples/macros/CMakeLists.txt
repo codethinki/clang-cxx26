@@ -52,3 +52,10 @@ add_macro_example(tex)
 add_macro_example(sql)
 add_macro_example(regex)
 add_macro_example(grammar)
+
+# args! is built on Lyra: its demo and its run cases link it.
+add_macro_example(args)
+target_link_libraries(demo_args PRIVATE bfg::lyra)
+add_executable(args_test test/args_test.cpp)
+target_link_libraries(args_test PRIVATE bfg::lyra)
+add_test(NAME args_test COMMAND args_test)

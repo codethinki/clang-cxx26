@@ -1,0 +1,68 @@
+[
+ {
+  "line": 1,
+  "col": 0,
+  "request": "textDocument/semanticTokens/full",
+  "legend": true,
+  "label": "semantic-tokens",
+  "pre": 4000,
+  "wait": 500
+ },
+ {
+  "line": 10,
+  "col": 37,
+  "label": "definition-count",
+  "pre": 300,
+  "wait": 500,
+  "request": "textDocument/definition"
+ },
+ {
+  "line": 10,
+  "col": 47,
+  "label": "definition-dry-run",
+  "pre": 300,
+  "wait": 500,
+  "request": "textDocument/definition"
+ },
+ {
+  "line": 10,
+  "col": 59,
+  "label": "definition-verbose",
+  "pre": 300,
+  "wait": 500,
+  "request": "textDocument/definition"
+ },
+ {
+  "line": 10,
+  "col": 71,
+  "label": "definition-input",
+  "pre": 300,
+  "wait": 500,
+  "request": "textDocument/definition"
+ },
+ {
+  "line": 6,
+  "col": 9,
+  "label": "definition-in-invocation",
+  "pre": 300,
+  "wait": 500,
+  "request": "textDocument/definition"
+ },
+ {
+  "line": 1,
+  "col": 0,
+  "diagnostics": "diagnostics",
+  "relatedInformation": true,
+  "pre": 300,
+  "wait": 300
+ },
+ {
+  "line": 12,
+  "col": 27,
+  "request": "textDocument/completion",
+  "match": "",
+  "label": "completion-in-type",
+  "pre": 300,
+  "wait": 500
+ }
+]

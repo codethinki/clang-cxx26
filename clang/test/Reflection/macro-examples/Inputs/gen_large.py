@@ -363,6 +363,46 @@ def grammar(count):
     ]) + "\n"
 
 
+def args_example(count):
+    """One args! of `count` entries (at most 52, each short flag a distinct
+    letter) and a positional argument: a switch with a short flag, an int with
+    a default, a dashed flag holding a std::string with a default, a vector
+    and (nested, ending in '>>=') a map of vectors, in turn; and checks of the
+    member types."""
+    if count > 52:
+        sys.exit("args holds at most 52 entries")
+    letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    entries = []
+    checks = []
+    for i in range(count):
+        kind = i % 5
+        if kind == 0:
+            entries.append('  -%s --flag%d "Flag %d";' % (letters[i], i, i))
+            checks.append(("flag%d" % i, "bool"))
+        elif kind == 1:
+            entries.append('  --opt%d <N: int> = %d "Option %d";' % (i, i, i))
+            checks.append(("opt%d" % i, "int"))
+        elif kind == 2:
+            entries.append('  --dash-opt-%d <S: std::string> = "s%d" "Option %d";' % (i, i, i))
+            checks.append(("dash_opt_%d" % i, "std::string"))
+        elif kind == 3:
+            entries.append('  --list%d <L: std::vector<int>> "Option %d";' % (i, i))
+            checks.append(("list%d" % i, "std::vector<int>"))
+        else:
+            entries.append('  --map%d <M: std::map<std::string, std::vector<int>>>= {} "Option %d";' % (i, i))
+            checks.append(("map%d" % i, "std::map<std::string, std::vector<int>>"))
+    entries.append('  <input: std::string> "Input file";')
+    out = ["#include <lyra/lyra.hpp>", "#include <args.h>", "#include <map>", "#include <string>",
+           "#include <type_traits>", "#include <vector>", "", "args!(large {"]
+    out += entries
+    out += ["});", ""]
+    for member, type in checks:
+        out.append("static_assert(std::is_same_v<decltype(large::options::%s), %s>);" % (member, type))
+    out.append("static_assert(std::is_same_v<decltype(large::options::input), std::string>);")
+    out.append("large::options o = large::parse(0, nullptr);")
+    return "\n".join(out) + "\n"
+
+
 def main(argv):
     parser = argparse.ArgumentParser(
         description="Print a generated stress .cpp for an expression-macro example.")
@@ -386,6 +426,8 @@ def main(argv):
     p.add_argument("count", type=int)
     p = sub.add_parser("grammar", help="a grammar! of <count> rules (at least 10) in a chain, with cycles")
     p.add_argument("count", type=int)
+    p = sub.add_parser("args", help="an args! of <count> entries (at most 52) and a positional argument")
+    p.add_argument("count", type=int)
     args = parser.parse_args(argv)
     if args.example == "bitflags":
         sys.stdout.write(bitflags(args.count))
@@ -405,6 +447,8 @@ def main(argv):
         sys.stdout.write(regex(args.count))
     elif args.example == "grammar":
         sys.stdout.write(grammar(args.count))
+    elif args.example == "args":
+        sys.stdout.write(args_example(args.count))
     return 0
 
 
