@@ -1,8 +1,8 @@
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -Xclang -verify %s
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG_MORE -ferror-limit=0 -Xclang -verify %s
-// RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -fdiagnostics-parseable-fixits %s 2>&1 | FileCheck %s --check-prefix=FIXIT
+// RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -fdiagnostics-parseable-fixits %s 2>&1 | FileCheck %s --check-prefix=FIXIT --implicit-check-not=fix-it:
 // RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -fdiagnostics-print-source-range-info %s 2>&1 | FileCheck %s --check-prefix=WHERE
-// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_VALID -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=ROLE
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_VALID -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=ROLE --implicit-check-not='remark: macro role'
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_VALID -Xclang -ast-dump -Xclang -ast-dump-filter=greeting_text %s 2>&1 | FileCheck %s --check-prefix=AST
 // RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_FAIL -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=FAILROLE --implicit-check-not='remark: macro role'
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE_FIRST -Rmacro-role -Xclang -code-completion-at=%s:86:28 %s -o - 2>&1 | FileCheck %s --check-prefix=FIRST --implicit-check-not='label=items' --implicit-check-not='label=hello' --implicit-check-not='error:'
@@ -112,11 +112,9 @@ auto in_arg = tr!<messages>(cart.items, count = cou);
 // FIXIT: fix-it:"{{.*}}tr.cpp":{42:30-42:43}:"greeting.hello"
 // FIXIT: tr.cpp:43:30: error: missing argument 'name' for 'greeting.hello'
 // FIXIT: fix-it:"{{.*}}tr.cpp":{43:44-43:44}:", name = "
-// FIXIT-NOT: fix-it:
 // FIXIT: tr.cpp:44:41: warning: argument 'extra' is not used by 'cart.empty'
 // FIXIT: fix-it:"{{.*}}tr.cpp":{44:39-44:50}:""
 // FIXIT: tr.cpp:45:51: error: argument 'count' given twice
-// FIXIT-NOT: fix-it:
 // FIXIT: tr.cpp:45:40: note: first given here
 
 // Each key segment is an enum constant (11), each argument name a parameter
@@ -130,7 +128,6 @@ auto in_arg = tr!<messages>(cart.items, count = cou);
 // ROLE: tr.cpp:77:49: remark: macro role kind=11 modifiers=0
 // ROLE: tr.cpp:77:54: remark: macro role kind=11 modifiers=0
 // ROLE: tr.cpp:77:61: remark: macro role kind=2 modifiers=0
-// ROLE-NOT: remark: macro role
 
 // The expansion of the first function's tr!: one std::format call, the text
 // with each placeholder renumbered, then each argument once, in parentheses,

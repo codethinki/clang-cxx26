@@ -81,6 +81,22 @@ static_assert(~wide{} == (wide::low | wide::high));
 static_assert(permissions::read != permissions::write);
 static_assert(permissions::read == permissions{1});
 
+// A value is evaluated inside the generated type, whose own helper names do
+// not hide the user's: an outer mask_2 is the user's 64 (not the running mask
+// of the first two flags, 3), and a user namespace member named bitflags_lib
+// does not capture the generated code's support calls.
+namespace hygiene {
+constexpr int mask_2 = 64;
+bitflags!(named_like_mask : std::uint8_t { a = 1, c = 2, b = mask_2 });
+} // namespace hygiene
+static_assert(hygiene::named_like_mask::b.bits() == 64);
+
+namespace hijack {
+namespace bitflags_lib {}
+bitflags!(shadowed : std::uint8_t { x = 1, y = 2 });
+} // namespace hijack
+static_assert(hijack::shadowed::y.bits() == 2);
+
 consteval bool compound() {
   permissions p;
   p |= permissions::read;

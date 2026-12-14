@@ -52,7 +52,9 @@ diagnostics must-contain 1:11:32-33:Duplicate flag '-v' [related: First used her
 diagnostics must-contain 1:12:27-28:Unknown type name 'i'
 diagnostics never-contain Duplicate flag '--verbose'
 diagnostics never-contain Expected a help string
-diagnostics never-contain Suspicious
+# A member of the valid block that is missing or misnamed (the dashed --dry-run
+# becomes dry_run) would fail its use on line 10.
+diagnostics never-contain No member named
 # Completing the type: the compiler's own candidates (the type is injected);
 # no statement keyword.
 completion-in-type must int edits= insertText=int kind=14 detail= documentation=

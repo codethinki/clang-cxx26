@@ -23,12 +23,18 @@
 // is a static constexpr of the underlying type. Two static_asserts per flag
 // (value fits the underlying type; a single-bit value is not already taken)
 // start with the user's value tokens, so the compiler reports them there.
+// Besides the earlier flags, a value sees the members of the type declared
+// before values_ (underlying_type, bits, contains, empty) and the running
+// masks bitflags_mask_<n>_, named so that they do not hide a user's own name
+// (an outer mask_2 stays the user's). The generated code names its helpers
+// as ::bitflags_lib::..., so a user's bitflags_lib in an enclosing namespace
+// does not capture them.
 //
 // Use it at namespace scope, after #include <bitflags.h>. A flag must not be
-// named like a member of the generated type (bits, contains, empty,
-// underlying_type, values_, mask, mask_<n>). A comma inside a template
-// argument list of a value (not in parentheses) splits the flag; wrap it in
-// parentheses.
+// named like a member of the generated type (bits, bits_, contains, empty,
+// underlying_type, values_, mask, table, bitflags_mask_<n>_). A comma inside
+// a template argument list of a value (not in parentheses) splits the flag;
+// wrap it in parentheses.
 
 #ifndef BITFLAGS_H
 #define BITFLAGS_H
@@ -342,8 +348,8 @@ __macro bitflags(std::meta::token_sequence ts = ^^{}) {
     const flag& f = flags[i];
     const token_sequence V = f.value;
     const token flag_name = f.name;
-    const token before = std::meta::id("mask_", i);
-    const token after = std::meta::id("mask_", i + 1);
+    const token before = std::meta::id("bitflags_mask_", i, "_");
+    const token after = std::meta::id("bitflags_mask_", i + 1, "_");
     const token taken = std::meta::str_lit(
         "flag '" + std::string(f.spelling) + "' has the same value as another single-bit flag");
     // The user's value tokens come first in each condition, so the compiler
@@ -352,28 +358,28 @@ __macro bitflags(std::meta::token_sequence ts = ^^{}) {
     // condition of a '?:' instead (which would warn about a bare '1 << n').
     if (f.loose) {
       values += ^^{
-        static_assert(\(V) ? bitflags_lib::fits<underlying_type>(\(V)) : bitflags_lib::fits<underlying_type>(\(V)),
+        static_assert(\(V) ? ::bitflags_lib::fits<underlying_type>(\(V)) : ::bitflags_lib::fits<underlying_type>(\(V)),
                       "flag value does not fit in the underlying type");
-        static_assert(\(V) ? bitflags_lib::is_new_flag(\(V), \(before)) : bitflags_lib::is_new_flag(\(V), \(before)),
+        static_assert(\(V) ? ::bitflags_lib::is_new_flag(\(V), \(before)) : ::bitflags_lib::is_new_flag(\(V), \(before)),
                       \(taken));
       };
     } else {
       values += ^^{
-        static_assert(\(V) == bitflags_lib::if_fits<underlying_type>(\(V)),
+        static_assert(\(V) == ::bitflags_lib::if_fits<underlying_type>(\(V)),
                       "flag value does not fit in the underlying type");
-        static_assert(\(V) == bitflags_lib::if_new_flag(\(V), \(before)), \(taken));
+        static_assert(\(V) == ::bitflags_lib::if_new_flag(\(V), \(before)), \(taken));
       };
     }
     values += ^^{
       static constexpr underlying_type \(flag_name) = static_cast<underlying_type>(\(V));
       static constexpr underlying_type \(after) = static_cast<underlying_type>(
-          \(before) | (bitflags_lib::is_single_bit(\(flag_name)) ? \(flag_name) : underlying_type{}));
+          \(before) | (::bitflags_lib::is_single_bit(\(flag_name)) ? \(flag_name) : underlying_type{}));
     };
     decls += ^^{ static const \(type_name) \(flag_name); };
     defs += ^^{ inline constexpr \(type_name) \(type_name)::\(flag_name){\(type_name)::values_::\(flag_name)}; };
     entries += ^^{ { \(std::meta::str_lit(f.spelling)), \(flag_name) }, };
   }
-  const token last_mask = std::meta::id("mask_", flags.size());
+  const token last_mask = std::meta::id("bitflags_mask_", flags.size(), "_");
 
   return ^^{
     struct \(name) {
@@ -394,10 +400,10 @@ __macro bitflags(std::meta::token_sequence ts = ^^{}) {
 
       // The scope in which a value expression is evaluated.
       struct values_ {
-        static constexpr underlying_type mask_0 = 0;
+        static constexpr underlying_type bitflags_mask_0_ = 0;
         \(values)
         static constexpr underlying_type mask = \(last_mask);
-        static constexpr bitflags_lib::entry<underlying_type> table[] = { \(entries) { "", 0 } };
+        static constexpr ::bitflags_lib::entry<underlying_type> table[] = { \(entries) { "", 0 } };
       };
 
       \(decls)

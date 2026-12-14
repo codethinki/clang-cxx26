@@ -1,8 +1,8 @@
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -Xclang -verify %s
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG_MORE -ferror-limit=0 -Xclang -verify %s
-// RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -fdiagnostics-parseable-fixits %s 2>&1 | FileCheck %s --check-prefix=FIXIT
+// RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -fdiagnostics-parseable-fixits %s 2>&1 | FileCheck %s --check-prefix=FIXIT --implicit-check-not=fix-it:
 // RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -fdiagnostics-print-source-range-info %s 2>&1 | FileCheck %s --check-prefix=WHERE
-// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_VALID -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=ROLE
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_VALID -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=ROLE --implicit-check-not='remark: macro role'
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_VALID -Xclang -ast-dump -Xclang -ast-dump-filter=first_query %s 2>&1 | FileCheck %s --check-prefix=AST
 // RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_FAIL -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=FAILROLE --implicit-check-not='remark: macro role'
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE_SELECT -Rmacro-role -Xclang -code-completion-at=%s:99:38 -o - %s 2>&1 | FileCheck %s --check-prefix=SELECT --implicit-check-not='label=total' --implicit-check-not='label=id' --implicit-check-not='error:'
@@ -138,61 +138,63 @@ auto in_param = sql!<^^shop>(SELECT name FROM users WHERE age > {min_a});
 // The fix-its: replace the name by the near one, replace the alias by the
 // declared one, insert " FROM" after the last token of the select list (so
 // the query reads SELECT name FROM users). The type mismatch and the empty
-// query have none.
+// query have none (no other fix-it anywhere in the output).
 // FIXIT: sql.cpp:43:52: error: unknown table 'user'; did you mean 'users'?
 // FIXIT: fix-it:"{{.*}}sql.cpp":{43:52-43:56}:"users"
 // FIXIT: sql.cpp:44:43: error: unknown column 'agee' in 'users'; did you mean 'age'?
 // FIXIT: fix-it:"{{.*}}sql.cpp":{44:43-44:47}:"age"
 // FIXIT: sql.cpp:45:42: error: unknown alias 'v'
 // FIXIT: fix-it:"{{.*}}sql.cpp":{45:42-45:43}:"u"
-// FIXIT-NOT: fix-it:
+// FIXIT: sql.cpp:46:65: error: cannot compare column 'age' of type 'int' with a string literal
 // FIXIT: sql.cpp:47:41: error: expected FROM clause
 // FIXIT: fix-it:"{{.*}}sql.cpp":{47:40-47:40}:" FROM"
+// FIXIT: sql.cpp:48:26: error: expression macro 'sql<^^(namespace)>' reported an error
 
 // Roles of the first query (line 84): keywords are macro (18), the table is
 // a class (8), the alias a variable (0, declared where `AS u` names it), each
 // column a field (6). The order they are set in is the order of the parse,
-// not of the text (the select list is resolved once its table is known).
-// ROLE-DAG: sql.cpp:84:23: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:84:30: remark: macro role kind=0 modifiers=0
-// ROLE-DAG: sql.cpp:84:32: remark: macro role kind=6 modifiers=0
-// ROLE-DAG: sql.cpp:84:38: remark: macro role kind=0 modifiers=0
-// ROLE-DAG: sql.cpp:84:40: remark: macro role kind=6 modifiers=0
-// ROLE-DAG: sql.cpp:84:44: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:84:49: remark: macro role kind=8 modifiers=0
-// ROLE-DAG: sql.cpp:84:55: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:84:58: remark: macro role kind=0 modifiers=1
-// ROLE-DAG: sql.cpp:84:60: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:84:66: remark: macro role kind=0 modifiers=0
-// ROLE-DAG: sql.cpp:84:68: remark: macro role kind=6 modifiers=0
-// ROLE-DAG: sql.cpp:84:84: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:84:88: remark: macro role kind=0 modifiers=0
-// ROLE-DAG: sql.cpp:84:90: remark: macro role kind=6 modifiers=0
+// not of the text (the select list is resolved once its table is known), and
+// the lines below follow it; no other token of the run has a role.
+// ROLE: sql.cpp:84:23: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:84:44: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:84:49: remark: macro role kind=8 modifiers=0
+// ROLE: sql.cpp:84:55: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:84:58: remark: macro role kind=0 modifiers=1
+// ROLE: sql.cpp:84:30: remark: macro role kind=0 modifiers=0
+// ROLE: sql.cpp:84:32: remark: macro role kind=6 modifiers=0
+// ROLE: sql.cpp:84:38: remark: macro role kind=0 modifiers=0
+// ROLE: sql.cpp:84:40: remark: macro role kind=6 modifiers=0
+// ROLE: sql.cpp:84:60: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:84:66: remark: macro role kind=0 modifiers=0
+// ROLE: sql.cpp:84:68: remark: macro role kind=6 modifiers=0
+// ROLE: sql.cpp:84:84: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:84:88: remark: macro role kind=0 modifiers=0
+// ROLE: sql.cpp:84:90: remark: macro role kind=6 modifiers=0
 // The lower-case query (line 87): `or`, `and` and `not` are C++ alternative
 // tokens, and are keywords all the same; `*` and the operators get no role.
-// ROLE-DAG: sql.cpp:87:23: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:87:32: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:87:37: remark: macro role kind=8 modifiers=0
-// ROLE-DAG: sql.cpp:87:44: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:87:50: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:87:54: remark: macro role kind=6 modifiers=0
-// ROLE-DAG: sql.cpp:87:61: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:87:64: remark: macro role kind=6 modifiers=0
-// ROLE-DAG: sql.cpp:87:77: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:87:81: remark: macro role kind=6 modifiers=0
-// ROLE-DAG: sql.cpp:87:93: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:87:99: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:87:102: remark: macro role kind=6 modifiers=0
-// ROLE-DAG: sql.cpp:87:108: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:87:23: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:87:32: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:87:37: remark: macro role kind=8 modifiers=0
+// ROLE: sql.cpp:87:44: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:87:50: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:87:54: remark: macro role kind=6 modifiers=0
+// ROLE: sql.cpp:87:61: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:87:64: remark: macro role kind=6 modifiers=0
+// ROLE: sql.cpp:87:77: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:87:81: remark: macro role kind=6 modifiers=0
+// ROLE: sql.cpp:87:93: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:87:99: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:87:108: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:87:102: remark: macro role kind=6 modifiers=0
 // An invocation inside a preprocessor macro argument still gets its roles
 // (line 90: SELECT, FROM, the table, the column, ORDER, BY).
-// ROLE-DAG: sql.cpp:90:41: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:90:48: remark: macro role kind=6 modifiers=0
-// ROLE-DAG: sql.cpp:90:51: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:90:56: remark: macro role kind=8 modifiers=0
-// ROLE-DAG: sql.cpp:90:63: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:90:69: remark: macro role kind=18 modifiers=0
-// ROLE-DAG: sql.cpp:90:72: remark: macro role kind=6 modifiers=0
+// ROLE: sql.cpp:90:41: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:90:51: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:90:56: remark: macro role kind=8 modifiers=0
+// ROLE: sql.cpp:90:48: remark: macro role kind=6 modifiers=0
+// ROLE: sql.cpp:90:63: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:90:69: remark: macro role kind=18 modifiers=0
+// ROLE: sql.cpp:90:72: remark: macro role kind=6 modifiers=0
 
 // The expansion of the first query: a do expression that declares a variable
 // for the parameter (initialized from the user's own expression), anchors the

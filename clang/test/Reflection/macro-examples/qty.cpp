@@ -1,12 +1,12 @@
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -Xclang -verify %s
-// RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -fdiagnostics-parseable-fixits %s 2>&1 | FileCheck %s --check-prefix=FIXIT
+// RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -fdiagnostics-parseable-fixits %s 2>&1 | FileCheck %s --check-prefix=FIXIT --implicit-check-not=fix-it:
 // RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -fdiagnostics-print-source-range-info %s 2>&1 | FileCheck %s --check-prefix=WHERE
-// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_VALID -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=ROLE
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_VALID -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=ROLE --implicit-check-not='remark: macro role'
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_VALID -Xclang -ast-dump -Xclang -ast-dump-filter=gravity %s 2>&1 | FileCheck %s --check-prefix=AST
 // RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_FAIL -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=FAILROLE
 // RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_FAIL_AFTER_ROLES -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=FAILROLE2
-// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE_AFTER -Rmacro-role -Xclang -code-completion-at=%s:60:28 %s -o - 2>&1 | FileCheck %s --check-prefix=AFTER
-// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE_PREFIX -Rmacro-role -Xclang -code-completion-at=%s:64:29 %s -o - 2>&1 | FileCheck %s --check-prefix=PREFIX
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE_AFTER -Rmacro-role -Xclang -code-completion-at=%s:60:28 %s -o - 2>&1 | FileCheck %s --check-prefix=AFTER --implicit-check-not=kind=6 --implicit-check-not=COMPLETION:
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE_PREFIX -Rmacro-role -Xclang -code-completion-at=%s:64:29 %s -o - 2>&1 | FileCheck %s --check-prefix=PREFIX --implicit-check-not=kind=6 --implicit-check-not=COMPLETION:
 // RUN: %python %S/Inputs/gen_large.py qty 200 > %t.cpp
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wall -Wextra -Werror %t.cpp
 
@@ -94,7 +94,6 @@ auto after_prefix = qty!(3 k);
 // FIXIT: fix-it:"{{.*}}qty.cpp":{32:27-32:30}:"m"
 // FIXIT: qty.cpp:32:35: error: unknown unit 'sec'; did you mean 's'?
 // FIXIT: fix-it:"{{.*}}qty.cpp":{32:35-32:38}:"s"
-// FIXIT-NOT: fix-it:
 
 // Each unit is a type (13), each operator (the '^' too) an operator_ (20).
 // ROLE: qty.cpp:44:37: remark: macro role kind=13 modifiers=0
@@ -110,7 +109,6 @@ auto after_prefix = qty!(3 k);
 // ROLE: qty.cpp:46:38: remark: macro role kind=20 modifiers=0
 // ROLE: qty.cpp:46:41: remark: macro role kind=20 modifiers=0
 // ROLE: qty.cpp:46:45: remark: macro role kind=13 modifiers=0
-// ROLE-NOT: remark: macro role
 
 // The expansion of qty!(9.81 m/s^2): a do expression holding one anchor per
 // unit written (a void cast of the unit's variable, at the user's token) and
@@ -137,22 +135,20 @@ auto after_prefix = qty!(3 k);
 // FAILROLE2-NOT: remark: macro role
 
 // Completing after 'qty!(3 ' offers every unit, as a value (7) with the name
-// as detail and the doc as documentation, and no C++ keyword.
-// AFTER-NOT: kind=6
+// as detail and the doc as documentation, and nothing else: no keyword (6)
+// and no C++ completion (qty! injects no C++ piece at a unit position); both
+// are checked over the whole output.
 // AFTER: remark: macro completion kind=7 label=m insert=m detail=metre documentation=The metre, the SI unit of length.
 // AFTER: remark: macro completion kind=7 label=km insert=km detail=kilometre documentation=The kilometre: 1000 metres.
 // AFTER: remark: macro completion kind=7 label=ms insert=ms detail=millisecond documentation=The millisecond: 0.001 second.
 // AFTER: remark: macro completion kind=7 label=kg insert=kg detail=kilogram documentation=The kilogram, the SI unit of mass.
 // AFTER: remark: macro completion kind=7 label=Hz insert=Hz detail=hertz documentation=
-// AFTER-NOT: label=int
 // AFTER-NOT: reported an error
 // AFTER-NOT: error:
 
 // Completing 'qty!(3 k': the same candidates (the editor filters by 'k'); km
 // and kg are among them, and the unfinished unit is no error.
-// PREFIX-NOT: kind=6
 // PREFIX: remark: macro completion kind=7 label=km insert=km detail=kilometre
 // PREFIX: remark: macro completion kind=7 label=kg insert=kg detail=kilogram
-// PREFIX-NOT: label=int
 // PREFIX-NOT: unknown unit
 // PREFIX-NOT: error:

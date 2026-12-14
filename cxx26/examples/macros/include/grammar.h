@@ -57,7 +57,9 @@
 // with a note for each rule it goes through); a rule that cannot be reached
 // from the start rule is a warning. While the editor is completing, nothing is
 // reported and the rule names that would not make the use at the cursor left
-// recursive are offered.
+// recursive are offered. With the cursor on a rule name being used, the
+// expansion is empty: the cursor is inside the grammar, where no C++ piece
+// contains the completion token, so the candidates come from the macro alone.
 
 #ifndef GRAMMAR_H
 #define GRAMMAR_H
@@ -67,7 +69,6 @@
 
 #include <cstddef>
 #include <debugging>
-#include <map>
 #include <memory>
 #include <optional>
 #include <span>

@@ -14,13 +14,17 @@ libc++ are required.
 Lyra (command-line parsing) is fetched at a pinned commit; nothing third-party
 is committed.
 
+The example headers `regex.h` and `sql.h` share their names with POSIX `<regex.h>` and
+unixODBC `<sql.h>`. With `-I cxx26/examples/macros/include`, `#include <regex.h>` and
+`#include <sql.h>` find the examples instead, in every header of the translation unit.
+
 ## Examples
 
 | Macro | Modelled on | Produces | Demo command | Slice-0 limits |
 | --- | --- | --- | --- | --- |
 | `bitflags!` | Rust `bitflags!` | a flag-set struct with `\| & ^ ~`, `contains`, constants and a `std::formatter` (`bitflags.h`) | `demo_bitflags` | errors are `static_assert` text; one error removes the type (K11); namespace scope only |
-| `qty!` | `mp-units` / `std::chrono` literals | a `units::quantity<units::dim<L,M,T>>` whose value is computed in SI by the macro, with unit hover and completion (`qty.h`) | `demo_qty` | no unit note at the C++ declaration (K8); roles and hover stop on an error; `3km` needs a space |
-| `json!` | Rust `serde_json::json!` | a typed value from JSON-like tokens: a struct per object, `std::array`/`std::tuple` per array, C++ expressions as values, and `json_lib::dump` back to text by reflection (`json.h`) | `demo_json` | no navigation to a key (K5/K6); about 330 keys exhaust the step limit; commas in template arguments split a value |
+| `qty!` | `mp-units` / `std::chrono` literals | a `units::quantity<units::dim<L,M,T>>` whose value is computed in SI by the macro, with unit hover and completion (`qty.h`) | `demo_qty` | no unit note at the C++ declaration (K8); roles and hover stop on an error; `3km` needs a space; a leading sign is refused (`qty!(-9.81 m/s^2)`: expected a number) |
+| `json!` | Rust `serde_json::json!` | a typed value from JSON-like tokens: a struct per object, `std::array`/`std::tuple` per array, C++ expressions as values, and `json_lib::dump` back to text by reflection (`json.h`) | `demo_json` | no navigation to a key (K5/K6); about 330 keys exhaust the step limit (#580); commas in template arguments split a value (#568); a nested `json!` or a lambda in a value fails (the value is spliced twice) |
 | `html!` | Rust `maud!` / JSX | a `std::string` from HTML written as tokens: fixed markup escaped and folded while the macro runs, `{ expr }` holes escaped when they run, tag and attribute completion, located errors with fix-its (`html.h`) | `demo_html` | roles lost while the markup has an error (K2/K11); no attribute hover (K3); end tag not linked to its start tag (K4) |
 | `format!` / `println!` | Rust `format!` / `println!` | one `std::format` / `std::println` call from a format string whose braces name variables, member paths, positional or named arguments, each evaluated once; unmatched braces and unused arguments are located errors with fix-its (`format.h`) | `demo_format` | no navigation or completion inside the string (K5-K7); errors point at the whole string |
 | `tex!` | LaTeX math / Julia `Symbolics` | a `double` expression from a TeX formula (`\frac`, `\sqrt`, `^`, subscripts, Greek letters, implicit multiplication): a sub-tree without variables is folded into one exact literal, a variable is the user's own token, with command completion and located errors with fix-its (`tex.h`) | `demo_tex` | split letters not navigable (K5/K6); no command hover (K9); `\frac` inserts no snippet (K10); `\u`, `\U`, `\N` commands draw `-Wunicode` |
@@ -72,7 +76,7 @@ K5, K6 are #561; K7 is #562.
 - No K item: fix-its are token-anchored. There is no "insert before token" and no whitespace-aware remove
   (`html!` duplicate attribute rewrites `"a" class="b"` as `"a"`; `sql!` inserts ` FROM` after `name`) (#575).
 - No K item: generated tokens point at the header. A flag named `bits` is reported inside `bitflags.h`
-  with "expanded from macro"; (#576); the type name token is highlighted as a constructor (`bitflags!`, #582).
+  with "expanded from macro" (#576); the type name token is highlighted as a constructor (`bitflags!`, #582).
 - No K item: an empty invocation is refused before the macro runs. `bitflags!()` needs `ts = ^^{}` as default (#574).
 - No K item: running out of constexpr steps is silent. `json!` with about 330 keys and `html!` built with
   `std::string` fail with "did not produce a token sequence" and no mention of `-fconstexpr-steps` (#580).
@@ -141,7 +145,7 @@ K5, K6 are #561; K7 is #562.
 - `sql!`: the macro's name prints its reflection argument as `^^(namespace)` (see above, #584); lowercase `and`/`or`/`not` are matched by spelling.
 - `regex!`: a repeat of a group recurses once per iteration, so constant evaluation stops at a few hundred
   iterations (`-fconstexpr-depth`). `(a*)+` on `aa` gives group 1 = `aa` (ECMAScript), libc++'s `std::regex` an empty group.
-  The header `regex.h` has the name of POSIX `<regex.h>`.
+  The header `regex.h` shadows POSIX `<regex.h>` (see Building).
 - `grammar!`: renaming a rule leaves the `calc::parse_<rule>` callers behind (#573). `parse_<rule>` is a function
   template, so `&calc::parse_expr` needs `<>`. By-value chains deeper than about 120 hit the template depth limit of 1024.
   Libc++ containers cost about 100 constexpr steps per operation, so the macro uses small raw arrays.

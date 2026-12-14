@@ -38,6 +38,9 @@ rename-user-code never-contain grammar.h
 # one; the valid grammar has none.
 diagnostics must-contain 1:10:24-28:Undefined rule 'trem'; did you mean 'term'? (fix available)
 diagnostics must-contain 1:11:24-26:Undefined rule 'te'
+# 'Suspicious' starts the message of clang-tidy's bugprone-sizeof-expression
+# (a clangd default check): an earlier grammar.h drew "Suspicious comparison of
+# 'sizeof(expr)' to a constant" (2:1-8) from its generated code.
 diagnostics never-contain Suspicious
 diagnostics never-contain never used
 # Completing a rule use: the rules that would not make it left recursive; the

@@ -23,7 +23,9 @@
 //                        std::decay_t<decltype((expression))>.
 // A '-' before a number is part of it. A comma inside a template argument
 // list of an expression (not in parentheses) splits it: wrap it in
-// parentheses.
+// parentheses. A nested json! or a lambda in a value fails (with conversion
+// and annotation errors): the value is spliced twice, as the operand of
+// decltype and as the initializer (see below).
 //
 // Every member carries [[=json_lib::key{"<original key>"}]], and json_lib::dump
 // writes any such value as compact JSON by reflection over its members.

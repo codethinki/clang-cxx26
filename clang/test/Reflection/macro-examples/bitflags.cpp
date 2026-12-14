@@ -1,12 +1,12 @@
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -Xclang -verify %s
-// RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -fdiagnostics-parseable-fixits %s 2>&1 | FileCheck %s --check-prefix=FIXIT
+// RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG -fdiagnostics-parseable-fixits %s 2>&1 | FileCheck %s --check-prefix=FIXIT --implicit-check-not=fix-it:
 // RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_DIAG %s 2>&1 | FileCheck %s --check-prefix=WHERE
-// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_VALID -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=ROLE
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wmacro-located-diagnostics -DCASE_VALID -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=ROLE --implicit-check-not='remark: macro role'
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_VALID -Xclang -ast-dump -Xclang -ast-dump-filter=permissions %s 2>&1 | FileCheck %s --check-prefix=AST
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_VALID -Xclang -ast-dump -Xclang -ast-dump-filter=permissions::read %s 2>&1 | FileCheck %s --check-prefix=CONST
 // RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_FAIL -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=FAILROLE
 // RUN: not %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_FAIL_MACRO -Rmacro-role %s 2>&1 | FileCheck %s --check-prefix=FAILMACRO
-// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE -Xclang -code-completion-at=%s:58:75 %s -o - 2>&1 | FileCheck %s --check-prefix=COMPLETE
+// RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -DCASE_COMPLETE -Rmacro-role -Xclang -code-completion-at=%s:58:75 %s -o - 2>&1 | FileCheck %s --check-prefix=COMPLETE
 // RUN: %python %S/Inputs/gen_large.py bitflags 64 > %t.cpp
 // RUN: %clang -std=c++29 -nostdinc++ -isystem %S/../../../../libcxx/include -idirafter %S/../../../../build-libcxx/include/c++/v1 -I %S/../../../../cxx26/examples/macros/include -fsyntax-only -Wall -Wextra -Werror %t.cpp
 
@@ -74,7 +74,6 @@ bitflags!(partial : std::uint8_t { read = 1 << 0, write = 1 << 1, all = re });
 // The one fix-it: insert " =" after the flag name.
 // FIXIT: bitflags.cpp:24:38: error: expected '=' after flag name
 // FIXIT: fix-it:"{{.*}}bitflags.cpp":{24:42-24:42}:" ="
-// FIXIT-NOT: fix-it:
 
 // Each flag name is an enum_constant (11), declaration|readonly (1|16 = 17).
 // ROLE: bitflags.cpp:40:40: remark: macro role kind=11 modifiers=17
@@ -85,7 +84,6 @@ bitflags!(partial : std::uint8_t { read = 1 << 0, write = 1 << 1, all = re });
 // ROLE: bitflags.cpp:40:92: remark: macro role kind=11 modifiers=16
 // ROLE: bitflags.cpp:40:99: remark: macro role kind=11 modifiers=16
 // ROLE: bitflags.cpp:40:107: remark: macro role kind=11 modifiers=16
-// ROLE-NOT: remark: macro role
 
 // The expansion (a declaration macro's invocation is a ConstevalBlockDecl;
 // its expansion is the declarations that follow): the struct, its alias and
@@ -131,5 +129,5 @@ bitflags!(partial : std::uint8_t { read = 1 << 0, write = 1 << 1, all = re });
 // COMPLETE-NOT: remark: macro completion
 // COMPLETE-NOT: reported an error
 // COMPLETE: COMPLETION: read : [#const underlying_type#]read
-// COMPLETE-NOT: COMPLETION: write
-// COMPLETE-NOT: reported an error
+// (clang prints only the candidates that start with the typed 're', so no
+// check on 'write' could fail.)
