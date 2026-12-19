@@ -21,6 +21,21 @@ inputs:
 runs:
   using: "composite"
   steps:
+    # Some clang tests (Reflection/p4466-transparent-using.cpp) take
+    # __config_site from upstream's local layout: a standalone libc++ build in
+    # <repo>/build-libcxx, whose test-suite install (cxx-test-depends) has it in
+    # libcxx/test-suite-install/include/c++/v1. This build generates it in
+    # build/include[/<triple>]/c++/v1; link upstream's path there.
+    - name: Provide upstream's libc++ test layout
+      if: inputs.check_targets != ''
+      shell: bash
+      run: |
+        site=$(find build/include -path '*/c++/v1/__config_site' -print -quit)
+        if [ -z "$site" ]; then echo "no __config_site under build/include" >&2; exit 1; fi
+        mkdir -p build-libcxx/libcxx/test-suite-install/include/c++
+        ln -sfn "$GITHUB_WORKSPACE/$(dirname "$site")" build-libcxx/libcxx/test-suite-install/include/c++/v1
+        ls -l build-libcxx/libcxx/test-suite-install/include/c++/v1/__config_site
+
     - name: Test projects
       if: inputs.check_targets != ''
       shell: bash
