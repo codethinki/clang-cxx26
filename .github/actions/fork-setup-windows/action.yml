@@ -14,6 +14,8 @@ runs:
 
     # --- 2. Visual Studio environment and host compiler ---
     # Only the variables vcvars64.bat changes are exported to later steps.
+    # The clang-cl of Visual Studio always fits its standard library, which
+    # rejects older compilers such as the image's separate LLVM.
     - name: Export the Visual Studio environment
       shell: pwsh
       run: |
@@ -29,7 +31,8 @@ runs:
           if (-not $name -or $name -eq 'PROMPT') { continue }
           if ($before[$name] -cne $value) { "$name=$value" >> $env:GITHUB_ENV }
         }
-        $clang = "$env:ProgramFiles\LLVM\bin\clang-cl.exe" -replace '\\', '/'
+        $clang = "$vs\VC\Tools\Llvm\x64\bin\clang-cl.exe" -replace '\\', '/'
         "CC=$clang" >> $env:GITHUB_ENV
         "CXX=$clang" >> $env:GITHUB_ENV
         & $clang --version
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
