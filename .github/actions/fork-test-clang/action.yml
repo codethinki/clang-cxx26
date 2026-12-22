@@ -21,20 +21,24 @@ inputs:
 runs:
   using: "composite"
   steps:
-    # Some clang tests (Reflection/p4466-transparent-using.cpp) take
-    # __config_site from upstream's local layout: a standalone libc++ build in
-    # <repo>/build-libcxx, whose test-suite install (cxx-test-depends) has it in
-    # libcxx/test-suite-install/include/c++/v1. This build generates it in
-    # build/include[/<triple>]/c++/v1; link upstream's path there.
+    # Some clang tests (Reflection/p4466-transparent-using.cpp) take the
+    # generated headers of libc++ from upstream's local layout: a standalone
+    # libc++ build in <repo>/build-libcxx, whose test-suite install
+    # (cxx-test-depends) has them in libcxx/test-suite-install/include/c++/v1.
+    # This build generates __config_site in build/include/<triple>/c++/v1 and
+    # __assertion_handler in build/include/c++/v1; link both to upstream's path.
     - name: Provide upstream's libc++ test layout
       if: inputs.check_targets != ''
       shell: bash
       run: |
-        site=$(find build/include -path '*/c++/v1/__config_site' -print -quit)
-        if [ -z "$site" ]; then echo "no __config_site under build/include" >&2; exit 1; fi
-        mkdir -p build-libcxx/libcxx/test-suite-install/include/c++
-        ln -sfn "$GITHUB_WORKSPACE/$(dirname "$site")" build-libcxx/libcxx/test-suite-install/include/c++/v1
-        ls -l build-libcxx/libcxx/test-suite-install/include/c++/v1/__config_site
+        dest=build-libcxx/libcxx/test-suite-install/include/c++/v1
+        mkdir -p "$dest"
+        for header in __config_site __assertion_handler; do
+          file=$(find build/include -path "*/c++/v1/$header" -print -quit)
+          if [ -z "$file" ]; then echo "no $header under build/include" >&2; exit 1; fi
+          ln -sfn "$GITHUB_WORKSPACE/$file" "$dest/$header"
+        done
+        ls -lL "$dest"
 
     - name: Test projects
       if: inputs.check_targets != ''
