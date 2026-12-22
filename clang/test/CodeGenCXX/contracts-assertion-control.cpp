@@ -1,11 +1,11 @@
-// RUN: %clang_cc1 -std=c++26 -fcontract-evaluation-semantic=ignore -emit-llvm -o - %s | FileCheck %s --check-prefix=IGNORE
-// RUN: %clang_cc1 -std=c++26 -fcontract-evaluation-semantic=observe -emit-llvm -o - %s | FileCheck %s --check-prefix=OBSERVE
-// RUN: %clang_cc1 -std=c++26 -fcontract-evaluation-semantic=enforce -emit-llvm -o - %s | FileCheck %s --check-prefix=ENFORCE
-// RUN: %clang_cc1 -std=c++26 -fcontract-evaluation-semantic=quick_enforce -emit-llvm -o - %s | FileCheck %s --check-prefix=QUICK
-// RUN: %clang_cc1 -std=c++26 -DABI_LABELED -emit-llvm -o - %s | FileCheck %s --check-prefix=ABI
-// RUN: %clang_cc1 -std=c++26 -emit-llvm -o - %s | FileCheck %s --check-prefix=ABI
-// RUN: %clang_cc1 -std=c++26 -DABI_LABELED -fcontract-evaluation-semantic=ignore -emit-llvm -o - %s | FileCheck %s --check-prefix=ABI
-// RUN: %clang_cc1 -std=c++26 -fcontract-evaluation-semantic=ignore -emit-llvm -o - %s | FileCheck %s --check-prefix=ABI
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -fcontract-evaluation-semantic=ignore -emit-llvm -o - %s | FileCheck %s --check-prefix=IGNORE
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -fcontract-evaluation-semantic=observe -emit-llvm -o - %s | FileCheck %s --check-prefix=OBSERVE
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -fcontract-evaluation-semantic=enforce -emit-llvm -o - %s | FileCheck %s --check-prefix=ENFORCE
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -fcontract-evaluation-semantic=quick_enforce -emit-llvm -o - %s | FileCheck %s --check-prefix=QUICK
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -DABI_LABELED -emit-llvm -o - %s | FileCheck %s --check-prefix=ABI
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -emit-llvm -o - %s | FileCheck %s --check-prefix=ABI
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -DABI_LABELED -fcontract-evaluation-semantic=ignore -emit-llvm -o - %s | FileCheck %s --check-prefix=ABI
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -fcontract-evaluation-semantic=ignore -emit-llvm -o - %s | FileCheck %s --check-prefix=ABI
 
 namespace std::contracts::controls {
 inline namespace __p4451 {

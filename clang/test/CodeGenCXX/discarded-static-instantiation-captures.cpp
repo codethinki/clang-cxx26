@@ -1,4 +1,4 @@
-// RUN: %clang_cc1 -std=c++20 -fblocks -fopenmp -emit-llvm -o - -Wno-unused-value %s | FileCheck %s
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++20 -fblocks -fopenmp -emit-llvm -o - -Wno-unused-value %s | FileCheck %s
 
 // A discarded mention of a static data member does not instantiate its
 // definition (the variable is only declared); the locals named in the same

@@ -1,3 +1,5 @@
+// The limit is set with ulimit, which Windows does not have.
+// UNSUPPORTED: system-windows
 // RUN: ulimit -s 8192
 // RUN: %clang_cc1 -std=c++20 -fsyntax-only -fbracket-depth 2048 -Wno-stack-exhausted %s
 // RUN: %clang_cc1 -std=c++20 -fsyntax-only -fbracket-depth 2048 -Wno-stack-exhausted -DCALLS %s
