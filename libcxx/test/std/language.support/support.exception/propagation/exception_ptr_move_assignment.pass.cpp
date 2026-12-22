@@ -30,7 +30,7 @@ int main(int, char**) {
   assert(p3 == p);
 // `p2` was moved from. In libc++ it will be nullptr, but
 // this is not guaranteed by the standard.
-#if defined(_LIBCPP_VERSION) && !defined(_LIBCPP_ABI_MICROSOFT)
+#if defined(_LIBCPP_VERSION)
   assert(p2 == nullptr);
   assert(p2 == nullptr);
 #endif
