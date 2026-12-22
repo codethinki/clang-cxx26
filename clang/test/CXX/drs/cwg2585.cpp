@@ -18,7 +18,7 @@ struct task {
     std::suspend_never final_suspend() noexcept;
     void return_void();
     void unhandled_exception();
-    static void *operator new(unsigned long);
+    static void *operator new(__SIZE_TYPE__);
   };
 };
 task f(int) { co_return; }
@@ -30,7 +30,7 @@ struct task2 {
     std::suspend_never final_suspend() noexcept;
     void return_void();
     void unhandled_exception();
-    static void *operator new(unsigned long, char *);
+    static void *operator new(__SIZE_TYPE__, char *);
   };
 };
 task2 g(int) { co_return; }

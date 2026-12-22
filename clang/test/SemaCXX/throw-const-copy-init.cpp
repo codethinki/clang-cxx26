@@ -1,4 +1,4 @@
-// RUN: %clang_cc1 -std=c++26 -fcxx-exceptions -Wdeprecated-copy-with-user-provided-dtor -fsyntax-only -verify %s
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -fcxx-exceptions -Wdeprecated-copy-with-user-provided-dtor -fsyntax-only -verify %s
 
 // [except.throw]: copy-initialization of an object of type T from an lvalue of
 // type const T in a context unrelated to T shall be well-formed.

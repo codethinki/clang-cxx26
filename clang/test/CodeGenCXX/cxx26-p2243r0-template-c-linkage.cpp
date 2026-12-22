@@ -1,4 +1,4 @@
-// RUN: %clang_cc1 -std=c++26 -emit-llvm %s -o - | FileCheck %s
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -emit-llvm %s -o - | FileCheck %s
 
 extern "C" {
 template<class T> T identity(T value) { return value; }
