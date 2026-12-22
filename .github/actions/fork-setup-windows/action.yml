@@ -1,0 +1,35 @@
+name: 'Set up Windows'
+description: 'Installs ccache and exports the Visual Studio environment with clang-cl as host compiler'
+
+runs:
+  using: "composite"
+  steps:
+    # --- 1. tools the image does not have ---
+    - name: Install packages
+      shell: pwsh
+      run: |
+        choco install ccache --yes --no-progress
+        python -m pip install --quiet psutil
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+    # --- 2. Visual Studio environment and host compiler ---
+    # Only the variables vcvars64.bat changes are exported to later steps.
+    - name: Export the Visual Studio environment
+      shell: pwsh
+      run: |
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $vs = & $vswhere -latest -products * -property installationPath
+        if (-not $vs) { throw "no Visual Studio found" }
+        $before = @{}
+        Get-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }
+        $lines = cmd /d /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set"
+        if ($LASTEXITCODE) { throw "vcvars64.bat failed" }
+        foreach ($line in $lines) {
+          $name, $value = $line -split '=', 2
+          if (-not $name -or $name -eq 'PROMPT') { continue }
+          if ($before[$name] -cne $value) { "$name=$value" >> $env:GITHUB_ENV }
+        }
+        $clang = "$env:ProgramFiles\LLVM\bin\clang-cl.exe" -replace '\\', '/'
+        "CC=$clang" >> $env:GITHUB_ENV
+        "CXX=$clang" >> $env:GITHUB_ENV
+        & $clang --version

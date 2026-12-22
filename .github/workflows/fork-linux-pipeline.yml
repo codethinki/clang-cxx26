@@ -46,7 +46,7 @@ jobs:
       - name: Build
         uses: ./.github/actions/fork-build-clang
         with:
-          cache_prefix: linux
+          platform: linux
 
       - name: Test
         if: inputs.run_tests

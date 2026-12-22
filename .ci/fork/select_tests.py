@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Selects the tests this fork's Linux CI runs for a change.
+"""Selects the tests this fork's CI runs for a change.
+
+Usage: select_tests.py [Linux|Windows]
 
 Uses upstream's file-to-project mapping (.ci/compute_projects.py), then
 narrows it to what fits a hosted runner (4 cores, 6 hours):
@@ -26,6 +28,12 @@ RUNTIME_CHECK_TARGETS = {
     "libcxxabi": "check-cxxabi",
     "libunwind": "check-unwind",
 }
+# The Windows build uses the C++ runtime of Visual Studio, so libc++ is the only
+# of these runtimes built there (.ci/fork/windows.cmake).
+PLATFORM_RUNTIMES = {
+    "Linux": {"libcxx", "libcxxabi", "libunwind"},
+    "Windows": {"libcxx"},
+}
 
 
 def changed_files() -> list[str]:
@@ -43,6 +51,10 @@ def split(value: str) -> set[str]:
 
 
 def main() -> None:
+    platform = sys.argv[1] if len(sys.argv) > 1 else "Linux"
+    # No carriage returns in the step outputs on Windows.
+    sys.stdout.reconfigure(newline="\n")
+
     override = os.environ.get("CHECK_TARGETS_OVERRIDE", "").strip()
     if override:
         print(f"check_targets={override}")
@@ -51,7 +63,7 @@ def main() -> None:
         return
 
     files = changed_files()
-    env = compute_projects.get_env_variables(files, "Linux")
+    env = compute_projects.get_env_variables(files, platform)
     check_targets = sorted(split(env["project_check_targets"]) & ALLOWED_CHECK_TARGETS)
 
     runtime_targets = set()
@@ -59,7 +71,7 @@ def main() -> None:
     sources_without_tests = set()
     for path in files:
         project, _, rest = path.partition("/")
-        if project not in RUNTIME_CHECK_TARGETS:
+        if project not in PLATFORM_RUNTIMES[platform]:
             continue
         if rest.startswith("test/"):
             runtime_targets.add(RUNTIME_CHECK_TARGETS[project])
