@@ -15,9 +15,7 @@
 #include <stdexcept>
 #include <string>
 
-#ifdef _LIBCPP_ABI_VCRUNTIME
-#  include "support/runtime/stdexcept_vcruntime.ipp"
-#else
+#ifndef _LIBCPP_ABI_VCRUNTIME // with the VCRuntime the constructors are inline, see <string>
 #  include "support/runtime/stdexcept_default.ipp"
 #endif
 

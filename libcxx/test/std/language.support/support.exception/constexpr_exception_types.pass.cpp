@@ -18,6 +18,8 @@
 #include <expected>
 #include <new>
 #include <optional>
+#include <stdexcept>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <typeinfo>
@@ -93,6 +95,34 @@ constexpr bool expected_value() {
 }
 static_assert(expected_value());
 
+template <class E>
+constexpr bool with_message() {
+  try {
+    throw E("a message");
+  } catch (const std::exception& e) {
+    if (std::string_view(e.what()) != "a message")
+      return false;
+  }
+  try {
+    throw E(std::string("a message that does not fit into the small buffer of a string"));
+  } catch (const E& e) {
+    E copy(e);
+    E assigned("");
+    assigned = copy;
+    return std::string_view(assigned.what()) == "a message that does not fit into the small buffer of a string";
+  }
+  return false;
+}
+static_assert(with_message<std::logic_error>());
+static_assert(with_message<std::domain_error>());
+static_assert(with_message<std::invalid_argument>());
+static_assert(with_message<std::length_error>());
+static_assert(with_message<std::out_of_range>());
+static_assert(with_message<std::runtime_error>());
+static_assert(with_message<std::range_error>());
+static_assert(with_message<std::overflow_error>());
+static_assert(with_message<std::underflow_error>());
+
 // the what() strings are the same in constant evaluation and at run time
 template <class E>
 constexpr const char* what_of() {
@@ -102,6 +132,10 @@ constexpr std::string_view bad_alloc_what = what_of<std::bad_alloc>();
 constexpr std::string_view bad_cast_what  = what_of<std::bad_cast>();
 
 int main(int, char**) {
+  assert(with_message<std::logic_error>());
+  assert(with_message<std::out_of_range>());
+  assert(with_message<std::runtime_error>());
+  assert(with_message<std::underflow_error>());
   assert(bad_alloc_what == std::bad_alloc().what());
   assert(bad_cast_what == std::bad_cast().what());
   assert(std::string_view(std::bad_optional_access().what()) == "bad_optional_access");

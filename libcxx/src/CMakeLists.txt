@@ -57,7 +57,6 @@ set(LIBCXX_SOURCES
   support/runtime/exception_pointer_msvc.ipp
   support/runtime/exception_pointer_unimplemented.ipp
   support/runtime/stdexcept_default.ipp
-  support/runtime/stdexcept_vcruntime.ipp
   system_error.cpp
   typeinfo.cpp
   valarray.cpp

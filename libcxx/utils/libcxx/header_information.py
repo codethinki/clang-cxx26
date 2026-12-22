@@ -19,6 +19,9 @@ def _is_header_file(file):
         "CMakeLists.txt",
         "libcxx.imp",
         "__config_site.in",
+        # Wrappers of the headers of the VCRuntime, which do not exist on other platforms.
+        "vcruntime_exception.h",
+        "vcruntime_typeinfo.h",
     ]
 
 @functools.total_ordering
