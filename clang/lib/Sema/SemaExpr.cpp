@@ -20459,9 +20459,12 @@ bool Sema::tryCaptureVariable(
       VarDC = VarDC->getParent();
     // Constexpr expansion variables (including reflections) don't need to be
     // captured during synthesis - they're compile-time constants specific to
-    // each expansion iteration. Return early to avoid capture analysis.
+    // each expansion iteration. Return early to avoid capture analysis. A value
+    // holding addresses of automatic objects is only a constant in the function
+    // of these objects, so a nested lambda has to capture it (P2686R5).
     if (VD->isConstexpr() && VD->isUsableInConstantExpressions(Context) &&
-        IsSynthesizingExpansionStmt)
+        IsSynthesizingExpansionStmt &&
+        isConstexprRepresentableInCurrentFunction(*this, VD))
       return true;
   } else {
     if (isa<BindingDecl>(Var))
@@ -21491,13 +21494,16 @@ static void DoMarkPotentialCapture(Sema &SemaRef, SourceLocation Loc,
     // Add it to the list of potential captures that will be analyzed
     // later (ActOnFinishFullExpr) for eventual capture and odr-use marking
     // unless the variable is a reference that was initialized by a constant
-    // expression (this will never need to be captured or odr-used).
+    // expression (this will never need to be captured or odr-used). A reference
+    // to an automatic object is only constexpr-representable in the function of
+    // that object, not in the lambda (P2686R5).
     //
     // FIXME: We can simplify this a lot after implementing P0588R1.
     assert(E && "Capture variable should be used in an expression.");
     VarDecl *VD = Var->getPotentiallyDecomposedVarDecl();
     if (!Var->getType()->isReferenceType() ||
-        !VD->isUsableInConstantExpressions(SemaRef.Context))
+        !VD->isUsableInConstantExpressions(SemaRef.Context) ||
+        !isConstexprRepresentableInCurrentFunction(SemaRef, VD))
       LSI->addPotentialCapture(E->IgnoreParens());
   }
 }
