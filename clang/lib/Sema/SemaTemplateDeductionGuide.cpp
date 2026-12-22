@@ -1172,9 +1172,10 @@ buildInheritedConstructorDeductionGuideType(
   // a deduction guide AST node and must encode the SFINAE message.
   Sema::SFINAETrap Trap(SemaRef);
 
+  // The list only refers to its arguments, so they have to outlive it.
+  TemplateArgument SourceReturnType(FPT->getReturnType());
   MultiLevelTemplateArgumentList Args;
-  Args.addOuterTemplateArguments(Info.DerivedClassTemplate,
-                                 TemplateArgument(FPT->getReturnType()),
+  Args.addOuterTemplateArguments(Info.DerivedClassTemplate, SourceReturnType,
                                  /*Final=*/false);
   Args.addOuterRetainedLevels(Info.DerivedClassTemplate->getTemplateDepth());
   TypeSourceInfo *ReturnTypeTSI = SemaRef.SubstType(
