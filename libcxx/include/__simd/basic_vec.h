@@ -31,7 +31,9 @@
 #include <__type_traits/integral_constant.h>
 #include <__type_traits/is_arithmetic.h>
 #include <__type_traits/is_same.h>
+#include <__type_traits/remove_const.h>
 #include <__type_traits/remove_cvref.h>
+#include <__type_traits/remove_pointer.h>
 #include <__utility/integer_sequence.h>
 #include <limits>
 
@@ -171,6 +173,8 @@ class basic_vec<_Tp, _Abi> {
   friend class basic_vec;
   template <size_t, class>
   friend class basic_mask;
+  template <class _Result, class _Up>
+  _LIBCPP_HIDE_FROM_ABI friend constexpr _Result __load_elements(_Up*, __simd_size_type);
 
   using __real_type _LIBCPP_NODEBUG = typename __real_type_of<_Tp, _Abi>::type;
 
@@ -203,8 +207,12 @@ public:
               simd::__representable_by<_Tp>(remove_cvref_t<_Up>::value)))
   _LIBCPP_HIDE_FROM_ABI constexpr basic_vec(_Up&& __value) noexcept {
     const auto __converted = static_cast<_Tp>(__value);
-    for (__simd_size_type __i = 0; __i != __size_; ++__i)
-      __storage_[__i] = __converted;
+    if constexpr (__has_builtin_vec<_Tp, __size_>) {
+      *this = __builtin_bit_cast(basic_vec, __builtin_vec<_Tp, __size_>(__converted));
+    } else {
+      for (__simd_size_type __i = 0; __i != __size_; ++__i)
+        __storage_[__i] = __converted;
+    }
   }
 
   // [simd.ctor]/4-6
@@ -246,8 +254,12 @@ public:
                   "simd::basic_vec range constructor: the conversion from the range's value type to "
                   "value_type is not value-preserving; pass simd::flag_convert to allow it");
     auto* __p = ranges::data(__r);
-    for (__simd_size_type __i = 0; __i != __size_; ++__i)
-      __storage_[__i] = static_cast<_Tp>(__p[__i]);
+    if constexpr (is_same_v<remove_const_t<remove_pointer_t<decltype(__p)>>, _Tp>) {
+      __builtin_memcpy(__storage_, __p, sizeof(__storage_));
+    } else {
+      for (__simd_size_type __i = 0; __i != __size_; ++__i)
+        __storage_[__i] = static_cast<_Tp>(__p[__i]);
+    }
   }
 
   template <class _Rp, class... _Flags>
@@ -418,10 +430,20 @@ public:
 #  undef _LIBCPP_SIMD_SHIFT_OP
 
 #  define _LIBCPP_SIMD_COMPARE_OP(_Op)                                                                                 \
-    _LIBCPP_HIDE_FROM_ABI friend constexpr mask_type operator _Op(const basic_vec& __a, const basic_vec& __b) noexcept  \
+    _LIBCPP_HIDE_FROM_ABI friend constexpr mask_type operator _Op(const basic_vec& __a, const basic_vec& __b) noexcept \
       requires requires(value_type __x, value_type __y) { __x _Op __y; }                                               \
     {                                                                                                                  \
-      return mask_type([&](auto __i) -> bool { return __a[__i] _Op __b[__i]; });                                       \
+      if constexpr (__has_builtin_vec<_Tp, __size_>) {                                                                 \
+        /* An element of the result is 0 or -1, a bool is 0 or 1. */                                                   \
+        return __builtin_bit_cast(                                                                                     \
+            mask_type,                                                                                                 \
+            __builtin_convertvector(__builtin_bit_cast(__builtin_vec<_Tp, __size_>, __a)                               \
+                                        _Op __builtin_bit_cast(__builtin_vec<_Tp, __size_>, __b),                      \
+                                    __builtin_vec<signed char, __size_>) &                                             \
+                __builtin_vec<signed char, __size_>(1));                                                               \
+      } else {                                                                                                         \
+        return mask_type([&](auto __i) -> bool { return __a[__i] _Op __b[__i]; });                                     \
+      }                                                                                                                \
     }
 
   _LIBCPP_SIMD_COMPARE_OP(==)

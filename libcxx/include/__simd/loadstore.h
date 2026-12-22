@@ -28,7 +28,9 @@
 #include <__simd/vectorizable.h>
 #include <__type_traits/conditional.h>
 #include <__type_traits/integral_constant.h>
+#include <__type_traits/is_same.h>
 #include <__type_traits/is_void.h>
+#include <__type_traits/remove_const.h>
 #include <__type_traits/remove_cvref.h>
 #include <__utility/forward.h>
 
@@ -81,6 +83,20 @@ _LIBCPP_HIDE_FROM_ABI constexpr void __check_store_mandates() {
                 "the conversion must be value-preserving unless flag_convert is given");
 }
 
+// A load without a mask: the first __n elements come from __p, the others are value-initialized.
+template <class _Result, class _Up>
+_LIBCPP_HIDE_FROM_ABI constexpr _Result __load_elements(_Up* __p, __simd_size_type __n) {
+  using _Tp = typename _Result::value_type;
+  if constexpr (is_same_v<remove_const_t<_Up>, _Tp>) {
+    if (__n >= _Result::size()) {
+      _Result __v;
+      __builtin_memcpy(__v.__storage_, __p, sizeof(__v.__storage_));
+      return __v;
+    }
+  }
+  return _Result([&](auto __i) { return __i < __n ? static_cast<_Tp>(__p[__i]) : _Tp(); });
+}
+
 // [simd.loadstore]/6-10: partial_load, range form. This is where the actual bounds/mask logic
 // lives; every other load/store overload (unchecked_*, and the iterator-pair forms) funnels
 // through this pair, per the clause's own "Effects: Equivalent to" wording for the analogous
@@ -105,9 +121,10 @@ partial_load(_Rp&& __r, const typename conditional_t<is_void_v<_Vp>, __load_defa
 
 template <class _Vp = void, ranges::contiguous_range _Rp, class... _Flags>
   requires ranges::sized_range<_Rp>
-_LIBCPP_HIDE_FROM_ABI constexpr auto partial_load(_Rp&& __r, flags<_Flags...> __f = {}) {
+_LIBCPP_HIDE_FROM_ABI constexpr auto partial_load(_Rp&& __r, flags<_Flags...> = {}) {
   using _Result = conditional_t<is_void_v<_Vp>, __load_default_vec<_Rp, void>, _Vp>;
-  return simd::__partial_load_impl<_Result>(std::forward<_Rp>(__r), typename _Result::mask_type(true), __f);
+  simd::__check_load_mandates<_Result, ranges::range_value_t<_Rp>, _Flags...>();
+  return simd::__load_elements<_Result>(ranges::data(__r), static_cast<__simd_size_type>(ranges::size(__r)));
 }
 
 template <class _Result, contiguous_iterator _Ip, class... _Flags>
@@ -128,9 +145,10 @@ partial_load(_Ip __first, iter_difference_t<_Ip> __n, const typename conditional
 }
 
 template <class _Vp = void, contiguous_iterator _Ip, class... _Flags>
-_LIBCPP_HIDE_FROM_ABI constexpr auto partial_load(_Ip __first, iter_difference_t<_Ip> __n, flags<_Flags...> __f = {}) {
+_LIBCPP_HIDE_FROM_ABI constexpr auto partial_load(_Ip __first, iter_difference_t<_Ip> __n, flags<_Flags...> = {}) {
   using _Result = conditional_t<is_void_v<_Vp>, __load_default_vec_iter<_Ip>, _Vp>;
-  return simd::partial_load<_Result>(__first, __n, typename _Result::mask_type(true), __f);
+  simd::__check_load_mandates<_Result, iter_value_t<_Ip>, _Flags...>();
+  return simd::__load_elements<_Result>(std::to_address(__first), static_cast<__simd_size_type>(__n));
 }
 
 template <class _Vp = void, contiguous_iterator _Ip, sized_sentinel_for<_Ip> _Sp, class... _Flags>
@@ -142,8 +160,7 @@ partial_load(_Ip __first, _Sp __last, const auto& __mask, flags<_Flags...> __f =
 template <class _Vp = void, contiguous_iterator _Ip, sized_sentinel_for<_Ip> _Sp, class... _Flags>
 _LIBCPP_HIDE_FROM_ABI constexpr auto partial_load(_Ip __first, _Sp __last, flags<_Flags...> __f = {}) {
   using _Result = conditional_t<is_void_v<_Vp>, __load_default_vec_iter<_Ip>, _Vp>;
-  return simd::partial_load<_Result>(
-      __first, static_cast<iter_difference_t<_Ip>>(__last - __first), typename _Result::mask_type(true), __f);
+  return simd::partial_load<_Result>(__first, static_cast<iter_difference_t<_Ip>>(__last - __first), __f);
 }
 
 // [simd.loadstore]/1-5: unchecked_load -- Effects: Equivalent to partial_load<V>(r, mask, f), with
