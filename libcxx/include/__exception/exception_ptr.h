@@ -434,8 +434,21 @@ public:
   _LIBCPP_HIDE_FROM_ABI exception_ptr(const exception_ptr& __other) _NOEXCEPT : __ptr1_(nullptr), __ptr2_(nullptr) {
     __exception_ptr_copy_runtime(this, __other);
   }
+  // The library is built with this branch and exports the members of the class, and a C++26 client imports the ones of
+  // the branch above: both have to declare the same members.
+  _LIBCPP_HIDE_FROM_ABI exception_ptr(exception_ptr&& __other) _NOEXCEPT : __ptr1_(nullptr), __ptr2_(nullptr) {
+    __exception_ptr_default_runtime(this);
+    __exception_ptr_swap_runtime(this, &__other);
+  }
   _LIBCPP_HIDE_FROM_ABI exception_ptr& operator=(const exception_ptr& __other) _NOEXCEPT {
     __exception_ptr_assign_runtime(this, __other);
+    return *this;
+  }
+  _LIBCPP_HIDE_FROM_ABI exception_ptr& operator=(exception_ptr&& __other) _NOEXCEPT {
+    if (this != &__other) {
+      __exception_ptr_swap_runtime(this, &__other);
+      __exception_ptr_assign_null_runtime(&__other);
+    }
     return *this;
   }
   _LIBCPP_HIDE_FROM_ABI exception_ptr& operator=(nullptr_t) _NOEXCEPT {
