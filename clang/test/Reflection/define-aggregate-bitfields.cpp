@@ -22,7 +22,7 @@ consteval {
   define(^^A, fields, 2);
 }
 // CHECK: struct A {
-// CHECK-NEXT: int : 3UL;
+// CHECK-NEXT: int : 3U{{L+}};
 // CHECK-NEXT: int x;
 struct Expected { int : 3; int x; };
 static_assert(sizeof(A) == sizeof(Expected));

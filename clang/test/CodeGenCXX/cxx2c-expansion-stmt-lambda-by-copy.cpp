@@ -1,4 +1,4 @@
-// RUN: %clang_cc1 -std=c++26 -O2 -emit-llvm -o - %s | FileCheck %s
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -O2 -emit-llvm -o - %s | FileCheck %s
 
 template <class T> int by_default_impl(T v) {
   int n = 0;

@@ -6,16 +6,16 @@
 // precompiled module interface uses the contract evaluation semantics it was
 // precompiled with (observe is 2, enforce is 3: [contracts.syn]
 // evaluation_semantic).
-// RUN: %clang_cc1 -std=c++26 -fcontract-evaluation-semantic=observe %t/M.cppm -emit-module-interface -o %t/M.pcm
-// RUN: %clang_cc1 -std=c++26 %t/M.pcm -emit-llvm -o - | FileCheck %s --check-prefix=BMI
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -fcontract-evaluation-semantic=observe %t/M.cppm -emit-module-interface -o %t/M.pcm
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 %t/M.pcm -emit-llvm -o - | FileCheck %s --check-prefix=BMI
 //
 // An importer generating code for an inline function it imported uses its own
 // flags.
-// RUN: %clang_cc1 -std=c++26 -fcontract-evaluation-semantic=enforce -fprebuilt-module-path=%t %t/Use.cpp -emit-llvm -o - | FileCheck %s --check-prefix=IMPORT
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -fcontract-evaluation-semantic=enforce -fprebuilt-module-path=%t %t/Use.cpp -emit-llvm -o - | FileCheck %s --check-prefix=IMPORT
 //
 // The same through a precompiled header.
-// RUN: %clang_cc1 -std=c++26 -fcontract-evaluation-semantic=observe -x c++-header %t/h.h -emit-pch -o %t/h.pch
-// RUN: %clang_cc1 -std=c++26 -fcontract-evaluation-semantic=enforce -include-pch %t/h.pch %t/UsePch.cpp -emit-llvm -o - | FileCheck %s --check-prefix=PCH
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -fcontract-evaluation-semantic=observe -x c++-header %t/h.h -emit-pch -o %t/h.pch
+// RUN: %clang_cc1 -triple x86_64-unknown-linux-gnu -std=c++26 -fcontract-evaluation-semantic=enforce -include-pch %t/h.pch %t/UsePch.cpp -emit-llvm -o - | FileCheck %s --check-prefix=PCH
 
 //--- M.cppm
 export module M;
