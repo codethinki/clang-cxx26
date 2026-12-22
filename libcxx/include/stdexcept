@@ -198,8 +198,8 @@ public:
 #  else
 
 public:
-  explicit logic_error(const std::string&); // Symbol uses versioned std::string
-  _LIBCPP_HIDE_FROM_ABI explicit logic_error(const char* __s) : exception(__s) {}
+  _LIBCPP_HIDE_FROM_ABI _LIBCPP_CONSTEXPR_SINCE_CXX26 explicit logic_error(const std::string&); // Defined in <string>
+  _LIBCPP_HIDE_FROM_ABI _LIBCPP_CONSTEXPR_SINCE_CXX26 explicit logic_error(const char* __s) : exception(__s) {}
 #  endif
 };
 _LIBCPP_DIAGNOSTIC_POP
@@ -240,8 +240,8 @@ public:
 #  else
 
 public:
-  explicit runtime_error(const std::string&); // Symbol uses versioned std::string
-  _LIBCPP_HIDE_FROM_ABI explicit runtime_error(const char* __s) : exception(__s) {}
+  _LIBCPP_HIDE_FROM_ABI _LIBCPP_CONSTEXPR_SINCE_CXX26 explicit runtime_error(const std::string&); // Defined in <string>
+  _LIBCPP_HIDE_FROM_ABI _LIBCPP_CONSTEXPR_SINCE_CXX26 explicit runtime_error(const char* __s) : exception(__s) {}
 #  endif // _LIBCPP_ABI_VCRUNTIME
 };
 _LIBCPP_DIAGNOSTIC_POP

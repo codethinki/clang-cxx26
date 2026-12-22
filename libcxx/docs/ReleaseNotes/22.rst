@@ -128,6 +128,11 @@ Improvements and New Features
 - The same holds with the MSVC ABI for the overloads of ``to_string`` and ``to_wstring`` for integers and for the members
   of ``bad_weak_ptr``, ``bad_optional_access``, ``bad_variant_access`` and ``bad_expected_access<void>``: they are inline
   in every mode and ``libc++.lib`` does not define them. Other platforms are unchanged.
+- With the MSVC ABI and in C++26 the exception types of the VCRuntime (``std::exception``, ``std::bad_alloc``,
+  ``std::bad_cast``, ...) are defined by libc++, with constexpr members and unchanged layout and mangled names, so that
+  they and the types derived from them can be thrown in constant evaluation (P3378R2). The constructors of
+  ``std::logic_error`` and ``std::runtime_error`` that take a ``std::string`` are inline in every mode, and the static
+  library no longer defines them.
 
 Deprecations and Removals
 -------------------------

@@ -1240,6 +1240,8 @@ set(files
   utility
   valarray
   variant
+  vcruntime_exception.h
+  vcruntime_typeinfo.h
   vector
   version
   wchar.h
