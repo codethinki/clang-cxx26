@@ -28,6 +28,9 @@ runs:
                  -DGMP_INCLUDE_DIR="$MPFR_PREFIX/include"
                  -DGMP_LIBRARY="$MPFR_PREFIX/lib/libgmp.a")
         fi
+        if [ -n "${Python3_EXECUTABLE:-}" ]; then
+          args+=(-DPython3_EXECUTABLE="$Python3_EXECUTABLE")
+        fi
         cmake -G Ninja -S llvm -B build -C ".ci/fork/${{ inputs.platform }}.cmake" \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
@@ -50,7 +53,7 @@ runs:
       run: |
         ccache --zero-stats
         ninja -C build all
-        ccache --show-stats
+        ccache --show-stats --verbose
 
     # --- 5. save ccache ---
     - name: Save ccache

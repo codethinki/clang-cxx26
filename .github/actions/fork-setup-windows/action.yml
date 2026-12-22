@@ -9,8 +9,13 @@ runs:
       shell: pwsh
       run: |
         choco install ccache --yes --no-progress
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
         python -m pip install --quiet psutil
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        # The image has several Pythons, and CMake would take the newest one,
+        # which lacks psutil (lit needs it for the test timeout).
+        $python = python -c "import sys; print(sys.executable)"
+        "Python3_EXECUTABLE=$($python -replace '\\', '/')" >> $env:GITHUB_ENV
 
     # --- 2. Visual Studio environment and host compiler ---
     # Only the variables vcvars64.bat changes are exported to later steps.

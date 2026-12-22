@@ -8,7 +8,9 @@ set(LLVM_ENABLE_RUNTIMES "libcxx;compiler-rt" CACHE STRING "")
 set(LLVM_TARGETS_TO_BUILD "X86" CACHE STRING "")
 set(LLVM_ENABLE_ASSERTIONS ON CACHE BOOL "")
 
-# clang-cl with lld-link. ccache does not support precompiled headers here.
+# clang-cl with lld-link. ccache supports neither precompiled headers here nor
+# the way CMake asks clang-cl for header dependencies.
+set(CMAKE_USER_MAKE_RULES_OVERRIDE "${CMAKE_CURRENT_LIST_DIR}/windows-rules.cmake" CACHE FILEPATH "")
 set(LLVM_ENABLE_LLD ON CACHE BOOL "")
 set(LLVM_PARALLEL_LINK_JOBS 2 CACHE STRING "")
 set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON CACHE BOOL "")
