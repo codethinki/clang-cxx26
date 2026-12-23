@@ -4250,7 +4250,7 @@ void CodeGenFunction::EmitFunctionEpilog(
 void CodeGenFunction::EmitPostContracts(llvm::Value *RV) {
   const FunctionDecl *FD = dyn_cast_or_null<FunctionDecl>(CurCodeDecl);
 
-  if (!FD || !FD->hasContracts())
+  if (!FD || !FD->hasContracts() || PostconditionsInCleanup)
     return;
 
   // The function cannot return normally (its body ends in a throw, an
@@ -4265,6 +4265,31 @@ void CodeGenFunction::EmitPostContracts(llvm::Value *RV) {
       (ReturnBlock.isValid() && ReturnBlock.getBlock()->use_empty()))
     return;
 
+  EmitPostconditions(FD);
+}
+
+namespace {
+struct EvaluatePostconditions final : EHScopeStack::Cleanup {
+  const FunctionDecl *FD;
+  EvaluatePostconditions(const FunctionDecl *FD) : FD(FD) {}
+  void Emit(CodeGenFunction &CGF, Flags) override {
+    CGF.EmitPostconditions(FD);
+  }
+};
+} // namespace
+
+void CodeGenFunction::pushPostconditions(const FunctionDecl *FD) {
+  // The parameters are alive in the postconditions, the local variables are
+  // not ([dcl.contract.func]). The epilog comes after the cleanups for the
+  // parameters, which is too late if this function destroys them: always with
+  // the Microsoft ABI, otherwise if their type has the attribute trivial_abi.
+  if (CalleeDestructedParamCleanups.empty() || FD->postconditions().empty())
+    return;
+  EHStack.pushCleanup<EvaluatePostconditions>(NormalCleanup, FD);
+  PostconditionsInCleanup = true;
+}
+
+void CodeGenFunction::EmitPostconditions(const FunctionDecl *FD) {
   // The result name `r` in a postcondition is resolved directly out of the
   // `ReturnValue` alloca by EmitDeclRefLValue's ResultNameDecl case, not
   // through any binding constructed here -- see EmitFunctionEpilog's

@@ -406,6 +406,10 @@ public:
   /// cleanups associated with the parameters.
   EHScopeStack::stable_iterator PrologueCleanupDepth;
 
+  /// Whether a cleanup evaluates the postconditions of the current function
+  /// instead of the epilog, see pushPostconditions.
+  bool PostconditionsInCleanup = false;
+
   /// ReturnBlock - Unified return block.
   JumpDest ReturnBlock;
 
@@ -2612,7 +2616,15 @@ public:
   /// Emit a test that checks if the return value \p RV is nonnull.
   void EmitReturnValueCheck(llvm::Value *RV);
 
+  /// Evaluate the postconditions in the epilog, unless a cleanup does it.
   void EmitPostContracts(llvm::Value *RV);
+
+  /// Evaluate the postconditions of \p FD at the current insertion point.
+  void EmitPostconditions(const FunctionDecl *FD);
+
+  /// If the function destroys some of its parameters itself, push a cleanup
+  /// that evaluates the postconditions of \p FD before that.
+  void pushPostconditions(const FunctionDecl *FD);
 
   /// EmitStartEHSpec - Emit the start of the exception spec.
   void EmitStartEHSpec(const Decl *D);

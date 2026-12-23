@@ -1568,6 +1568,11 @@ void CodeGenFunction::GenerateCode(GlobalDecl GD, llvm::Function *Fn,
   for (ContractStmt *S : FD->preconditions())
     EmitStmt(S);
 
+  // The postconditions of a coroutine cannot use the parameters that it
+  // destroys, so the epilog evaluates them.
+  if (!isa_and_nonnull<CoroutineBodyStmt>(Body))
+    pushPostconditions(FD);
+
   // Save parameters for coroutine function.
   if (Body && isa_and_nonnull<CoroutineBodyStmt>(Body))
     llvm::append_range(FnArgs, FD->parameters());
@@ -1664,7 +1669,8 @@ void CodeGenFunction::GenerateCode(GlobalDecl GD, llvm::Function *Fn,
       Builder.ClearInsertionPoint();
     }
   }
-  // The postconditions are emitted in ReturnValueCheck.
+  // EmitFunctionEpilog emits the postconditions, or the cleanup from
+  // pushPostconditions.
 
   // Emit the standard function epilogue.
   FinishFunction(BodyRange.getEnd());
