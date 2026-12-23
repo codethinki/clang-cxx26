@@ -13,8 +13,10 @@
 #include <cassert>
 #include <concepts>
 #include <expected>
+#include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include "test_comparisons.h"
 #include "test_macros.h"
@@ -25,6 +27,8 @@ static_assert(HasOperatorEqual<std::expected<int, int>, int>);
 static_assert(HasOperatorEqual<std::expected<int, int>, EqualityComparable>);
 static_assert(!HasOperatorEqual<std::expected<int, int>, NonComparable>);
 #endif
+
+enum class Error { some };
 
 constexpr bool test() {
   // x.has_value()
@@ -43,6 +47,36 @@ constexpr bool test() {
     int i3 = 5;
     assert(e1 != i2);
     assert(e1 != i3);
+  }
+
+  // Regression test for https://llvm.org/PR160431: the constraint of this overload would recurse when ADL on the
+  // comparison found the same hidden friend, because the operand converts to std::expected.
+  {
+    std::pair<int, std::expected<int, int>> p1, p2;
+    assert(p1 == p2);
+  }
+  {
+    std::pair<std::string_view, std::expected<double, Error>> p1("a", 1.0), p2("a", std::unexpected(Error::some));
+    assert(p1 == p1);
+    assert(p1 != p2);
+  }
+  {
+    std::vector<std::expected<double, Error>> v = {7.0, std::unexpected(Error::some)};
+    assert(v[0] == 7.0 && 7.0 == v[0]);
+    assert(v[1] != 7.0 && 7.0 != v[1]);
+    assert(v[1] == std::unexpected(Error::some));
+    assert(v[0] == v[0] && v[0] != v[1]);
+    assert((v == std::vector<std::expected<double, Error>>{7.0, std::unexpected(Error::some)}));
+  }
+
+  // The left operand can be an object of a derived class.
+  {
+    struct Derived : std::expected<int, Error> {
+      using expected::expected;
+    };
+    const Derived d(3);
+    assert(d == 3);
+    assert(d != 4);
   }
 
   return true;
