@@ -14,8 +14,8 @@
 
 int main(int, char**) {
   // glibc's assert.h macro expands its argument twice (once in a type-check
-  // branch, once in the real check), so the diagnostic below fires twice.
-  assert(__gnu_cxx::hash<std::string>()(std::string()) == 0); // expected-error 2 {{does not provide a call operator}}
+  // branch, once in the real check), so the diagnostic below fires twice there.
+  assert(__gnu_cxx::hash<std::string>()(std::string()) == 0); // expected-error 1+ {{does not provide a call operator}}
 
   return 0;
 }

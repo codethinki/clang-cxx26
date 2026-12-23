@@ -1,4 +1,5 @@
 // REQUIRES: std-at-least-c++20
+// UNSUPPORTED: no-filesystem, no-localization, no-tzdb
 
 // <chrono>
 // Mandates that clock_cast has a unique best conversion.

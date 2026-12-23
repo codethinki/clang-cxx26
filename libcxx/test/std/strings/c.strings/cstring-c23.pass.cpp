@@ -8,6 +8,9 @@
 
 // UNSUPPORTED: c++03, c++11, c++14, c++17, c++20, c++23
 
+// The Windows C library only has a few of these functions.
+// XFAIL: windows
+
 // The C23 functions that C++26 adds to <cstring> and <cstdlib> ([cstring.syn], [cstdlib.syn]).
 
 #include <cassert>

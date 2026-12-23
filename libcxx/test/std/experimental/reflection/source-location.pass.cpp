@@ -54,7 +54,7 @@ void foo([[maybe_unused]] int param) {
     // Check that it works with reflections of templates.
     constexpr std::string_view meta_loc =
           source_location_of(^^std::meta::extract).file_name();
-    static_assert(meta_loc.ends_with("/meta"));
+    static_assert(meta_loc.ends_with("/meta") || meta_loc.ends_with("\\meta"));
 
     // Check that it works with built-ins.
     static_assert(source_location_of(^^int).file_name() == std::string_view());

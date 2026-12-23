@@ -1,4 +1,8 @@
 // ADDITIONAL_COMPILE_FLAGS: -std=c++26 -fcontract-evaluation-semantic=observe
+
+// check_assertion.h needs fork().
+// REQUIRES: has-unix-headers
+
 #include <cassert>
 #include <contracts>
 #include <iostream>

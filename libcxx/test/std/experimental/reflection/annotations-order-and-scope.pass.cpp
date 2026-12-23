@@ -28,8 +28,8 @@ template<int... Is> struct [[=Is...]] P {}; static_assert(annotations_of(^^P<1,2
 
 template<class... Ts> struct [[=sizeof(Ts)...]] P3 {};
 static_assert(annotations_of(^^P3<char, int>).size() == 2 &&
-              extract<unsigned long>(annotations_of(^^P3<char, int>)[0]) == 1 &&
-              extract<unsigned long>(annotations_of(^^P3<char, int>)[1]) == 4);
+              extract<decltype(sizeof(0))>(annotations_of(^^P3<char, int>)[0]) == 1 &&
+              extract<decltype(sizeof(0))>(annotations_of(^^P3<char, int>)[1]) == 4);
 static_assert(annotations_of(^^P3<>).size() == 0);
 
 int main(int, char**) { return 0; }

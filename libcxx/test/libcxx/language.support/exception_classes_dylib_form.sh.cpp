@@ -8,6 +8,9 @@
 
 // UNSUPPORTED: c++03, c++11, c++14, c++17, c++20, c++23
 
+// With the MSVC ABI libc++ defines these classes itself, always with inline members.
+// UNSUPPORTED: msvc
+
 // In C++26 the members of the exception classes that libc++abi defines (exception, bad_exception, bad_alloc,
 // bad_array_new_length, bad_cast, bad_typeid) are inline constexpr, so that they can be thrown in constant expressions.
 // The translation units of libc++ on Apple's platforms (libc++.dylib re-exports libc++abi.dylib, which defines these

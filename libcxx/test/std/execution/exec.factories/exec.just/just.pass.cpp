@@ -75,7 +75,7 @@ int main(int, char**) {
     std::tuple<int, char> result;
     auto op = connect(just(42, 'a'), ValueReceiver<int, char>{&result});
     start(op);
-    assert(result == std::tuple<int, char>(42, 'a'));
+    assert((result == std::tuple<int, char>(42, 'a')));
   }
   {
     int err = 0;

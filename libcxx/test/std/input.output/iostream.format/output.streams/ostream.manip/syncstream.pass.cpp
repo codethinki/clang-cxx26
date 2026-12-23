@@ -39,7 +39,7 @@ void test() {
   assert(wrapped.str() == std::basic_string<CharT>(1, CharT('a')));
 
   os << std::flush_emit;
-  assert(wrapped.str() == std::basic_string<CharT>{CharT('a'), CharT('b')});
+  assert((wrapped.str() == std::basic_string<CharT>{CharT('a'), CharT('b')}));
 
   // The manipulators have no syncbuf-specific effect on ordinary streams.
   std::basic_ostringstream<CharT> ordinary;

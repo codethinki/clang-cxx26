@@ -57,7 +57,11 @@ static_assert(
                                   std::meta::access_context::current())[2]) ==
     std::meta::member_offset{1, 0});
 static_assert(offset_of(^^BitField::bf3) == std::meta::member_offset{1, 0});
+#ifdef _MSC_VER // Bit-fields of different types do not share a storage unit with the MSVC ABI.
+static_assert(offset_of(^^BitField::bf4) == std::meta::member_offset{4, 0});
+#else
 static_assert(offset_of(^^BitField::bf4) == std::meta::member_offset{1, 3});
+#endif
 static_assert(bit_size_of(^^BitField::bf1) == 1);
 static_assert(bit_size_of(^^BitField::bf2) == 2);
 static_assert(
@@ -74,7 +78,11 @@ static_assert(
     nonstatic_data_members_of(
         ^^BitField,
         std::meta::access_context::current()).size() == 4);
+#ifdef _MSC_VER
+static_assert(size_of(^^BitField) == 8);
+#else
 static_assert(size_of(^^BitField) == 4);
+#endif
 
 alignas(64) int i1;
 alignas(128) int &r1 = i1;
@@ -160,9 +168,12 @@ static_assert(
 
 struct V { };
 struct D : V { virtual void fn() = 0; };
-static_assert(
-    offset_of(bases_of(^^D, std::meta::access_context::current())[0]) ==
-    std::meta::member_offset{0, 0});
+static_assert(offset_of(bases_of(^^D, std::meta::access_context::current())[0]) ==
+#ifdef _MSC_VER // The base class comes after the vtable pointer.
+              std::meta::member_offset{sizeof(void*), 0});
+#else
+              std::meta::member_offset{0, 0});
+#endif
 
 }  // namespace base_offsets
 

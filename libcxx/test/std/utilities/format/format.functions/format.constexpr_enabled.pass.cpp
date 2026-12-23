@@ -141,8 +141,10 @@ CASE(char_ptr, []{ char b[] = "hi"; char* p = b; return std::format("{}", p) == 
 CASE(char_arr, []{ char b[] = "hi"; return std::format("{}", b) == "hi"; }())
 CASE(sint_, std::format("{} {} {} {} {}", (signed char)-1, (short)-2, -3, -4l, -5ll) == "-1 -2 -3 -4 -5")
 CASE(uint_, std::format("{} {} {} {} {}", (unsigned char)1, (unsigned short)2, 3u, 4ul, 5ull) == "1 2 3 4 5")
+#ifndef TEST_HAS_NO_INT128
 CASE(int128, std::format("{}", (__int128)123) == "123")
 CASE(uint128, std::format("{}", (unsigned __int128)123) == "123")
+#endif
 CASE(bases, std::format("{:b} {:#o} {:X} {:+d} {:08}", 5, 8, 255, 3, 42) == "101 010 FF +3 00000042")
 CASE(dyn_width, std::format("{:{}}", 1, 5) == "    1")
 CASE(dyn_both, std::format("{:*<{}}|{:{}.{}}", 'x', 3, "abcdef", 4, 2) == "x**|ab  ")
@@ -233,8 +235,10 @@ int main(int, char**) {
   assert(char_arr());
   assert(sint_());
   assert(uint_());
+#ifndef TEST_HAS_NO_INT128
   assert(int128());
   assert(uint128());
+#endif
   assert(bases());
   assert(dyn_width());
   assert(dyn_both());

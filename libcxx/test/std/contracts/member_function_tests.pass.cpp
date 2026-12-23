@@ -185,7 +185,8 @@ REGISTER_TEST(lifetime_test) {
 } // namespace member_lifetime_test
 
 namespace order_test {
-auto& OrdC = KV<"OrderCounter">;
+// Not KV<"OrderCounter">: a variable template may be initialized after OrdC.
+auto& OrdC = get_or_insert<int>("OrderCounter");
 // [expr.prim.id.unqual]: OrdC is declared outside the assertions, so it is
 // const in their predicates; step it through a function.
 inline int ord_next() { return OrdC++; }

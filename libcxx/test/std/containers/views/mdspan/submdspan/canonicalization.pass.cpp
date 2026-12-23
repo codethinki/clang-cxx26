@@ -8,7 +8,7 @@ int main() {
   E e(4, 10, 8);
   auto c = std::canonical_slices(e, std::full_extent, std::range_slice{1, 9, std::cw<2>},
                                  std::extent_slice{1, std::cw<3>, std::cw<2>});
-  assert(std::is_same_v<decltype(std::get<0>(c)), std::full_extent_t&>);
+  assert((std::is_same_v<decltype(std::get<0>(c)), std::full_extent_t&>));
   assert(std::get<1>(c).extent == 4);
   assert(std::get<2>(c).stride == 2);
   auto se = std::subextents(e, std::full_extent, std::range_slice{1, 9, std::cw<2>},

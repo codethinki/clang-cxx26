@@ -1,5 +1,8 @@
 // UNSUPPORTED: no-exceptions
 
+// A program cannot replace the handler that a DLL calls: PE/COFF has no weak symbols across DLLs.
+// XFAIL: windows-dll
+
 // RUN: %{build} -std=c++26 -fcontract-evaluation-semantic=observe -DSEM_OBSERVE -o %t.observe.exe
 // RUN: %{exec} %t.observe.exe
 // RUN: %{build} -std=c++26 -fcontract-evaluation-semantic=enforce -DSEM_ENFORCE -o %t.enforce.exe

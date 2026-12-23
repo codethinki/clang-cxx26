@@ -38,7 +38,13 @@ template <class E> unexpected(E)  -> unexpected<E>;    // guide #1
 template <class E> unexpected(E*) -> unexpected<E*>;   // guide #2 (same DeclarationName)
 }  // namespace demo
 
-template <std::meta::info R> int probe() { return 1; }
+// The variable keeps linkers that fold identical functions (/OPT:ICF, the
+// default on Windows) from giving two specializations the same address.
+template <std::meta::info R>
+int probe() {
+  static int result = 1;
+  return result;
+}
 
 int main() {
   // The lift itself is the ICE shape: the array backing define_static_array

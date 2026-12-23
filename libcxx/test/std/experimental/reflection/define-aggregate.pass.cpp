@@ -93,7 +93,9 @@ consteval {
     data_member_spec(^^Empty, {.name="empty", .no_unique_address=true}),
   });
 }
+#ifndef _MSC_VER // [[no_unique_address]] has no effect with the MSVC ABI.
 static_assert(sizeof(WithEmpty) == sizeof(int));
+#endif
 }  // namespace test_all_flags
 
                               // ================

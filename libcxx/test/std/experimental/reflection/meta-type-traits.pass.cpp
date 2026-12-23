@@ -45,7 +45,7 @@ class VDtor { virtual ~VDtor() {} };
 int fn(bool, char) noexcept { return 0; }
 
 static_assert(is_void_type(^^void));
-static_assert(is_null_pointer_type(^^nullptr_t));
+static_assert(is_null_pointer_type(^^decltype(nullptr)));
 static_assert(is_integral_type(^^int));
 static_assert(is_floating_point_type(^^float));
 static_assert(is_array_type(^^int[]));

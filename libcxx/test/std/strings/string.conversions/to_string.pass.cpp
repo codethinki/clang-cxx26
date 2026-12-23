@@ -31,9 +31,11 @@ static_assert(std::to_string(-42) == "-42");
 static_assert(std::to_string(std::numeric_limits<int>::min()) == "-2147483648");
 static_assert(std::to_string(std::numeric_limits<int>::max()) == "2147483647");
 static_assert(std::to_string(std::numeric_limits<unsigned>::max()) == "4294967295");
+#  if __LONG_WIDTH__ == 64
 static_assert(std::to_string(std::numeric_limits<long>::min()) == "-9223372036854775808");
 static_assert(std::to_string(std::numeric_limits<long>::max()) == "9223372036854775807");
 static_assert(std::to_string(std::numeric_limits<unsigned long>::max()) == "18446744073709551615");
+#  endif
 static_assert(std::to_string(std::numeric_limits<long long>::min()) == "-9223372036854775808");
 static_assert(std::to_string(std::numeric_limits<long long>::max()) == "9223372036854775807");
 static_assert(std::to_string(std::numeric_limits<unsigned long long>::max()) == "18446744073709551615");

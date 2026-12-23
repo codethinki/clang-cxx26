@@ -4,7 +4,6 @@
 #include "contracts_support.h"
 #include "contracts_handler.h"
 
-#include "check_assertion.h"
 using namespace std::contracts;
 
 void my_handler(const contract_violation&) {
