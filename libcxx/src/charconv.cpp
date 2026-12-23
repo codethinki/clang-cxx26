@@ -22,7 +22,16 @@ _LIBCPP_BEGIN_NAMESPACE_STD
 
 namespace {
 
-#if (defined(__x86_64__) || defined(__i386__)) && __LDBL_MANT_DIG__ == 64 // the x87 long double (not MSVC, where it is a double)
+// <charconv> does not depend on the locale, but the C functions it uses for long double do.
+__locale::__locale_t __get_c_locale() {
+  static const __locale::__locale_t __c_locale = __locale::__newlocale(_LIBCPP_ALL_MASK, "C", nullptr);
+  return __c_locale;
+}
+
+// Where long double has the format of double (e.g. with MSVC), the functions for double are used.
+#if __LDBL_MANT_DIG__ != __DBL_MANT_DIG__
+
+#  if (defined(__x86_64__) || defined(__i386__)) && __LDBL_MANT_DIG__ == 64 // the x87 long double
 // glibc prints the x87 80-bit long double with "%La" using the explicit integer bit as the leading
 // hexit ("0xd.5ep-3" for 0x1.abcp+0), but [charconv.to.chars] requires the normalized form with a single
 // leading "1" (or "0" for zero and subnormals), exactly like the float and double implementations.
@@ -128,11 +137,11 @@ to_chars_result __to_chars_long_double_shortest(char* __first, char* __last, lon
     __digits = "0";
   } else {
     for (int __digits_count = 1; __digits_count <= numeric_limits<long double>::max_digits10; ++__digits_count) {
-      int __n = ::snprintf(__buffer, sizeof(__buffer), "%.*Le", __digits_count - 1, __abs);
+      int __n = __locale::__snprintf(__buffer, sizeof(__buffer), __get_c_locale(), "%.*Le", __digits_count - 1, __abs);
       if (__n <= 0 || static_cast<size_t>(__n) >= sizeof(__buffer))
         return {__last, errc::value_too_large};
       char* __end;
-      const long double __back = ::strtold(__buffer, &__end);
+      const long double __back = __locale::__strtold(__buffer, &__end, __get_c_locale());
       if (__back == __abs || __digits_count == numeric_limits<long double>::max_digits10) {
         __digits.clear();
         const char* __e = ::strchr(__buffer, 'e');
@@ -208,7 +217,7 @@ to_chars_result __to_chars_long_double_shortest(char* __first, char* __last, lon
 
 to_chars_result __to_chars_long_double(
     char* __first, char* __last, long double __value, chars_format __fmt, int __precision, bool __has_precision) {
-#if (defined(__x86_64__) || defined(__i386__)) && __LDBL_MANT_DIG__ == 64 // the x87 long double (not MSVC, where it is a double)
+#  if (defined(__x86_64__) || defined(__i386__)) && __LDBL_MANT_DIG__ == 64 // the x87 long double
   if (__fmt == chars_format::hex && numeric_limits<long double>::digits == 64 && __builtin_isfinite(__value)) {
     if (__has_precision && __precision >= 1'000'000'000)
       return {__last, errc::value_too_large};
@@ -263,13 +272,17 @@ to_chars_result __to_chars_long_double(
     return {__last, errc::value_too_large};
   int __result;
   if (__format[4] == 'a')
-    __result = ::snprintf(__first, static_cast<size_t>(__capacity), "%.*La", __effective_precision, __value);
+    __result = __locale::__snprintf(
+        __first, static_cast<size_t>(__capacity), __get_c_locale(), "%.*La", __effective_precision, __value);
   else if (__format[4] == 'e')
-    __result = ::snprintf(__first, static_cast<size_t>(__capacity), "%.*Le", __effective_precision, __value);
+    __result = __locale::__snprintf(
+        __first, static_cast<size_t>(__capacity), __get_c_locale(), "%.*Le", __effective_precision, __value);
   else if (__format[4] == 'f')
-    __result = ::snprintf(__first, static_cast<size_t>(__capacity), "%.*Lf", __effective_precision, __value);
+    __result = __locale::__snprintf(
+        __first, static_cast<size_t>(__capacity), __get_c_locale(), "%.*Lf", __effective_precision, __value);
   else
-    __result = ::snprintf(__first, static_cast<size_t>(__capacity), "%.*Lg", __effective_precision, __value);
+    __result = __locale::__snprintf(
+        __first, static_cast<size_t>(__capacity), __get_c_locale(), "%.*Lg", __effective_precision, __value);
   if (__result < 0 || static_cast<ptrdiff_t>(__result) >= __capacity)
     return {__last, errc::value_too_large};
 
@@ -283,9 +296,7 @@ to_chars_result __to_chars_long_double(
   return {__first + __result, errc{}};
 }
 
-} // namespace
-
-namespace {
+#endif // __LDBL_MANT_DIG__ != __DBL_MANT_DIG__
 
 inline bool __is_digit_in(char __c, bool __hex) {
   return (__c >= '0' && __c <= '9') || (__hex && ((__c >= 'a' && __c <= 'f') || (__c >= 'A' && __c <= 'F')));
@@ -379,9 +390,8 @@ _LIBCPP_EXPORTED_FROM_ABI __from_chars_result<long double> __from_chars_long_dou
     __text += "0x";
   __text.append(__digits_begin, __p);
 
-  static const __locale::__locale_t __c_locale = __locale::__newlocale(_LIBCPP_ALL_MASK, "C", nullptr);
   char* __end         = nullptr;
-  long double __value = __locale::__strtold(__text.c_str(), &__end, __c_locale);
+  long double __value = __locale::__strtold(__text.c_str(), &__end, __get_c_locale());
 
   // Only an overflow, or an underflow to zero of a non-zero number, is out of range; a subnormal result is a
   // representable value.
@@ -422,7 +432,11 @@ to_chars_result to_chars(char* __first, char* __last, double __value) {
 }
 
 to_chars_result to_chars(char* __first, char* __last, long double __value) {
+#if __LDBL_MANT_DIG__ == __DBL_MANT_DIG__
+  return to_chars(__first, __last, static_cast<double>(__value));
+#else
   return __to_chars_long_double(__first, __last, __value, chars_format{}, 0, false);
+#endif
 }
 
 to_chars_result to_chars(char* __first, char* __last, float __value, chars_format __fmt) {
@@ -434,7 +448,11 @@ to_chars_result to_chars(char* __first, char* __last, double __value, chars_form
 }
 
 to_chars_result to_chars(char* __first, char* __last, long double __value, chars_format __fmt) {
+#if __LDBL_MANT_DIG__ == __DBL_MANT_DIG__
+  return to_chars(__first, __last, static_cast<double>(__value), __fmt);
+#else
   return __to_chars_long_double(__first, __last, __value, __fmt, 0, false);
+#endif
 }
 
 to_chars_result to_chars(char* __first, char* __last, float __value, chars_format __fmt, int __precision) {
@@ -448,7 +466,11 @@ to_chars_result to_chars(char* __first, char* __last, double __value, chars_form
 }
 
 to_chars_result to_chars(char* __first, char* __last, long double __value, chars_format __fmt, int __precision) {
+#if __LDBL_MANT_DIG__ == __DBL_MANT_DIG__
+  return to_chars(__first, __last, static_cast<double>(__value), __fmt, __precision);
+#else
   return __to_chars_long_double(__first, __last, __value, __fmt, __precision, true);
+#endif
 }
 
 template <class _Fp>

@@ -26,29 +26,29 @@
 
 #if TEST_STD_VER >= 23
 template <class _Fp>
-void check(_Fp __value) {
-  char __buffer[128];
-  auto __out = std::to_chars(__buffer, __buffer + sizeof(__buffer), __value);
-  assert(__out.ec == std::errc{});
-  _Fp __parsed = 0;
-  auto __in = std::from_chars(__buffer, __out.ptr, __parsed);
-  assert(__in.ec == std::errc{} && __in.ptr == __out.ptr);
-  assert(__parsed == __value);
-  auto __fmt = std::to_chars(__buffer, __buffer + sizeof(__buffer), __value, std::chars_format::general);
-  assert(__fmt.ec == std::errc{});
-  auto __precision = std::to_chars(__buffer, __buffer + sizeof(__buffer), __value, std::chars_format::general, 7);
-  assert(__precision.ec == std::errc{});
+void check(_Fp value) {
+  char buffer[128];
+  auto out = std::to_chars(buffer, buffer + sizeof(buffer), value);
+  assert(out.ec == std::errc{});
+  _Fp parsed = 0;
+  auto in    = std::from_chars(buffer, out.ptr, parsed);
+  assert(in.ec == std::errc{} && in.ptr == out.ptr);
+  assert(parsed == value);
+  auto fmt = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::general);
+  assert(fmt.ec == std::errc{});
+  auto precision = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::general, 7);
+  assert(precision.ec == std::errc{});
 }
 
 template <class _Fp>
-void check_narrow(_Fp __value, const char* __expected) {
-  char __buffer[128];
-  auto __out = std::to_chars(__buffer, __buffer + sizeof(__buffer), __value);
-  assert(__out.ec == std::errc{});
-  assert(__out.ptr - __buffer == static_cast<std::ptrdiff_t>(__builtin_strlen(__expected)));
-  for (const char* __p = __expected; *__p; ++__p)
-    assert(__buffer[__p - __expected] == *__p);
-  check(__value);
+void check_narrow(_Fp value, const char* expected) {
+  char buffer[128];
+  auto out = std::to_chars(buffer, buffer + sizeof(buffer), value);
+  assert(out.ec == std::errc{});
+  assert(out.ptr - buffer == static_cast<std::ptrdiff_t>(__builtin_strlen(expected)));
+  for (const char* p = expected; *p; ++p)
+    assert(buffer[p - expected] == *p);
+  check(value);
 }
 #endif
 
