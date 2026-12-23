@@ -148,6 +148,12 @@ __shared_ptr_pointer<_Tp, _Dp, _Alloc>::__get_deleter(const type_info& __t) cons
 template <class _Tp, class _Dp, class _Alloc>
 _LIBCPP_CONSTEXPR_SINCE_CXX26 void __shared_ptr_pointer<_Tp, _Dp, _Alloc>::__on_zero_shared() _NOEXCEPT {
   __deleter_(__ptr_);
+#if _LIBCPP_STD_VER >= 26
+  // During constant evaluation __on_zero_shared_weak() destroys the deleter, usually with the whole control block.
+  if consteval {
+    return;
+  }
+#endif
   __deleter_.~_Dp();
 }
 
@@ -185,6 +191,9 @@ private:
     typedef allocator_traits<_Al> _ATraits;
     typedef pointer_traits<typename _ATraits::pointer> _PTraits;
     _Al __a(this->__alloc_);
+    if consteval {
+      this->__deleter_.~_Dp(); // __on_zero_shared() did not do it
+    }
     this->__alloc_.~_Alloc();
     __a.deallocate(_PTraits::pointer_to(*this), 1);
   }
