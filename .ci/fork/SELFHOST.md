@@ -9,6 +9,9 @@ libc++ (`std::string` and friends differ).
 Build: `.ci/fork/build-selfhost-libs.ps1 -Install <fork install> -Toolchain <c+2's cmake/toolchains/clang-cxx26.cmake>`.
 LLVM itself builds as C++17.
 
+With `-Train` it also trains a profile (PGO): the libraries then need 26-31%
+less CPU time. For that it builds Clang twice.
+
 ## Fixes
 
 | # | Category | Where | Fix |
