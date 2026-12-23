@@ -1,8 +1,8 @@
 name: 'Build clang'
 description: 'Handles Caching, Configuration, and Compilation (ccache)'
 inputs:
-  cache_prefix:
-    description: 'Cache Prefix e.g. OS'
+  platform:
+    description: 'linux or windows: selects .ci/fork/<platform>.cmake and the compiler cache'
     required: true
 
 runs:
@@ -21,13 +21,20 @@ runs:
     - name: Configure CMake
       shell: bash
       run: |
-        cmake -G Ninja -S llvm -B build -C .ci/fork/linux.cmake \
+        args=()
+        if [ -n "${MPFR_PREFIX:-}" ]; then
+          args+=(-DMPFR_INCLUDE_DIR="$MPFR_PREFIX/include"
+                 -DMPFR_LIBRARY="$MPFR_PREFIX/lib/libmpfr.a"
+                 -DGMP_INCLUDE_DIR="$MPFR_PREFIX/include"
+                 -DGMP_LIBRARY="$MPFR_PREFIX/lib/libgmp.a")
+        fi
+        if [ -n "${Python3_EXECUTABLE:-}" ]; then
+          args+=(-DPython3_EXECUTABLE="$Python3_EXECUTABLE")
+        fi
+        cmake -G Ninja -S llvm -B build -C ".ci/fork/${{ inputs.platform }}.cmake" \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-          -DMPFR_INCLUDE_DIR="$MPFR_PREFIX/include" \
-          -DMPFR_LIBRARY="$MPFR_PREFIX/lib/libmpfr.a" \
-          -DGMP_INCLUDE_DIR="$MPFR_PREFIX/include" \
-          -DGMP_LIBRARY="$MPFR_PREFIX/lib/libgmp.a"
+          "${args[@]}"
 
     # --- 3. restore ccache ---
     - name: Restore ccache
@@ -35,9 +42,9 @@ runs:
       uses: ./.github/actions/fork-restore-cache
       with:
         path: .ccache
-        key: ccache-${{ inputs.cache_prefix }}-${{ github.run_id }}
-        restore-keys: ccache-${{ inputs.cache_prefix }}-
-        global-tag: ccache-${{ inputs.cache_prefix }}
+        key: ccache-${{ inputs.platform }}-${{ github.run_id }}
+        restore-keys: ccache-${{ inputs.platform }}-
+        global-tag: ccache-${{ inputs.platform }}
         gh-token: ${{ github.token }}
 
     # --- 4. build ---
@@ -46,7 +53,7 @@ runs:
       run: |
         ccache --zero-stats
         ninja -C build all
-        ccache --show-stats
+        ccache --show-stats --verbose
 
     # --- 5. save ccache ---
     - name: Save ccache
@@ -55,5 +62,5 @@ runs:
       with:
         path: .ccache
         key: ${{ steps.ccache.outputs.primary-key }}
-        global-tag: ccache-${{ inputs.cache_prefix }}
+        global-tag: ccache-${{ inputs.platform }}
         gh-token: ${{ github.token }}

@@ -14,7 +14,7 @@ where they conflict; everything below is upstream's and stays as it is.
 - Keep fork changes small and separate, so upstream merges stay easy. Bugs that belong upstream: file them at `spwn02/clang-cxx26` with a repro, fix them here only if they block us, and offer the patch upstream.
 - CI (`.github/workflows/fork-*.yml`, `.github/actions/fork-*`, `.ci/fork/`; layout as in `codethinki/cth`):
   - `Format check`: every pull request.
-  - `Build & Test` (Linux, ccache): required for outside pull requests. It runs the check targets `.ci/fork/select_tests.py` picks from the changed files; for libc++ only the changed test directories.
+  - `Build & Test` (Linux and Windows, ccache): required for outside pull requests. It runs the check targets `.ci/fork/select_tests.py` picks from the changed files; for libc++ only the changed test directories.
   - Our own pull requests skip `Build & Test`: build and test locally. Add the label `ci-build` to run it in CI anyway.
   - Pushes to `cxx26` build only, to keep the compiler cache warm.
 - Compiler to install (Windows): `.ci/fork/release/build-windows.ps1` (PGO, ThinLTO, rpmalloc). A plain release build is about 1.5 times slower; use it only to develop and test.

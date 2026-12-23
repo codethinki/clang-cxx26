@@ -23,6 +23,12 @@ on:
         description: "Only run lit tests matching this regex (LIT_FILTER)"
         required: false
         type: string
+      platform:
+        description: "Platform to run"
+        required: false
+        type: choice
+        options: [all, linux, windows]
+        default: all
 
 permissions: { contents: read, packages: write }
 
@@ -34,10 +40,25 @@ jobs:
   linux:
     name: Linux
     if: >-
-      github.event_name != 'pull_request' ||
+      inputs.platform != 'windows' &&
+      (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name != github.repository ||
-      contains(github.event.pull_request.labels.*.name, 'ci-build')
+      contains(github.event.pull_request.labels.*.name, 'ci-build'))
     uses: ./.github/workflows/fork-linux-pipeline.yml
+    with:
+      run_tests: ${{ github.event_name != 'push' }}
+      check_targets: ${{ inputs.check_targets || '' }}
+      lit_filter: ${{ inputs.lit_filter || '' }}
+    secrets: inherit
+
+  windows:
+    name: Windows
+    if: >-
+      inputs.platform != 'linux' &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      contains(github.event.pull_request.labels.*.name, 'ci-build'))
+    uses: ./.github/workflows/fork-windows-pipeline.yml
     with:
       run_tests: ${{ github.event_name != 'push' }}
       check_targets: ${{ inputs.check_targets || '' }}

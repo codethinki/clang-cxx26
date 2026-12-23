@@ -1,0 +1,62 @@
+name: Windows Pipeline
+
+on:
+  workflow_call:
+    inputs:
+      run_tests:
+        description: "Run the selected check targets after building"
+        required: true
+        type: boolean
+      check_targets:
+        description: "Override: check targets to run"
+        required: false
+        type: string
+        default: ""
+      lit_filter:
+        description: "Override: LIT_FILTER for all check targets"
+        required: false
+        type: string
+        default: ""
+
+permissions: { contents: read, packages: write }
+
+jobs:
+  build-test:
+    name: Build & Test
+    runs-on: windows-2025
+    timeout-minutes: 350
+    steps:
+      # The tests need the files exactly as committed (no CRLF conversion).
+      - name: Configure git
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Set up Windows
+        uses: ./.github/actions/fork-setup-windows
+
+      - name: Select tests
+        id: select
+        shell: bash
+        env:
+          CHECK_TARGETS_OVERRIDE: ${{ inputs.check_targets }}
+        run: python .ci/fork/select_tests.py Windows >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        uses: ./.github/actions/fork-build-clang
+        with:
+          platform: windows
+
+      - name: Test
+        if: inputs.run_tests
+        uses: ./.github/actions/fork-test-clang
+        with:
+          check_targets: ${{ steps.select.outputs.check_targets }}
+          runtime_check_targets: ${{ steps.select.outputs.runtime_check_targets }}
+          runtime_lit_filter: ${{ steps.select.outputs.runtime_lit_filter }}
+          lit_filter: ${{ inputs.lit_filter }}
