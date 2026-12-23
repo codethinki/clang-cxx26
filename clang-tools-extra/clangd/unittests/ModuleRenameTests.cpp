@@ -236,7 +236,10 @@ TEST_F(ModuleRenameFilesTest, FilesThatCanImport) {
     llvm::SmallString<256> D(Dir);
     llvm::sys::path::append(D, Sub);
     EXPECT_FALSE(llvm::sys::fs::create_directories(D));
-    return write((Sub + "/" + Name).str(), "import M;\n");
+    // The search returns native paths.
+    llvm::SmallString<256> File(write((Sub + "/" + Name).str(), "import M;\n"));
+    llvm::sys::path::native(File);
+    return File.str().str();
   };
   std::string Src = In("src", "a.cpp");
   std::string Consumer = In("tests/consumer", "main.cxx"); // not in a database

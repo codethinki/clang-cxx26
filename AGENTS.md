@@ -17,6 +17,8 @@ where they conflict; everything below is upstream's and stays as it is.
   - `Build & Test` (Linux and Windows, ccache): required for outside pull requests. It runs the check targets `.ci/fork/select_tests.py` picks from the changed files; for libc++ only the changed test directories.
   - Our own pull requests skip `Build & Test`: build and test locally. Add the label `ci-build` to run it in CI anyway.
   - Pushes to `cxx26` build only, to keep the compiler cache warm.
+- Compiler to install (Windows): `.ci/fork/release/build-windows.ps1` (PGO, ThinLTO, rpmalloc). A plain release build is about 1.5 times slower; use it only to develop and test.
+- Compile time: `.ci/fork/compile-time/run.py` compares a release compiler with a stock Clang. Run it after changes to the constant evaluator, to templates or to `<simd>`, after upstream merges, and before a new install is used.
 - The `Continue` / `Begin PXXXX` commands below refer to upstream's tracker; in this fork, act on them only when asked.
 
 ## Project Overview

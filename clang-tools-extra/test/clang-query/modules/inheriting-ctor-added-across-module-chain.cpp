@@ -24,8 +24,8 @@
 // RUN: rm -rf %t
 // RUN: mkdir -p %t
 // RUN: split-file --leading-lines %s %t
-// RUN: clang -std=c++20 --precompile %t/mod_a.cppm -o %t/mod_a.pcm
-// RUN: clang -std=c++20 --precompile %t/mod_b.cppm -o %t/mod_b.pcm -fmodule-file=mod_a=%t/mod_a.pcm
+// RUN: clang -std=c++20 --target=x86_64-unknown-linux-gnu --precompile %t/mod_a.cppm -o %t/mod_a.pcm
+// RUN: clang -std=c++20 --target=x86_64-unknown-linux-gnu --precompile %t/mod_b.cppm -o %t/mod_b.pcm -fmodule-file=mod_a=%t/mod_a.pcm
 //
 // The crash case: TU imports mod_a and mod_b, is not the module that first
 // synthesized the constructor, and runs a hasAncestor matcher over it.
