@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PGO training for build-windows.ps1: compile a mix of real code with the instrumented compiler.
+"""PGO training for build-windows.ps1 and build-selfhost-libs.ps1: compile a mix of real code with the instrumented compiler.
 
 The mix is meant to look like what this compiler is used for: C++26 with libc++ and with Microsoft's library, mostly
 without optimization, a lot of constant evaluation, and some large files of Clang itself. The files of the compile-time
@@ -46,14 +46,17 @@ LIBCXX_TESTS = {
 
 
 def clang_jobs(build, out):
-    compiler = f'"{build / "bin" / "clang-cl.exe"}"'
     commands = json.loads((build / "compile_commands.json").read_text())
     for name in CLANG_FILES:
         entry = next(c for c in commands if c["file"].replace("\\", "/").endswith("/clang/lib/" + name))
-        command = re.sub(r'^("[^"]*"|\S+)', lambda _: compiler, entry["command"])
+        # The build itself used clang-cl or clang++.
+        msvc = " /Fo" in entry["command"]
+        compiler = build / "bin" / ("clang-cl.exe" if msvc else "clang++.exe")
+        command = re.sub(r'^("[^"]*"|\S+)', lambda _: f'"{compiler}"', entry["command"])
         command = re.sub(r'\s-fprofile-generate=("[^"]*"|\S*)|\s/Fd\S+', "", command)
         obj = str(out / f"{pathlib.Path(name).stem}.obj")
-        yield re.sub(r"/Fo\S+", lambda _: f'"/Fo{obj}"', command), entry["directory"]
+        output = (r"/Fo\S+", f'"/Fo{obj}"') if msvc else (r" -o \S+", f' -o "{obj}"')
+        yield re.sub(output[0], lambda _: output[1], command), entry["directory"]
 
 
 def libcxx_jobs(clang, libcxx, out):
