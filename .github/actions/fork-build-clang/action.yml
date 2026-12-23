@@ -4,6 +4,14 @@ inputs:
   platform:
     description: 'linux or windows: selects .ci/fork/<platform>.cmake and the compiler cache'
     required: true
+  targets:
+    description: 'Ninja targets to build'
+    required: false
+    default: 'all'
+  save_cache:
+    description: 'Save the compiler cache (only the job that builds everything should)'
+    required: false
+    default: 'true'
 
 runs:
   using: "composite"
@@ -50,14 +58,16 @@ runs:
     # --- 4. build ---
     - name: Build
       shell: bash
+      env:
+        TARGETS: ${{ inputs.targets }}
       run: |
         ccache --zero-stats
-        ninja -C build all
+        ninja -C build $TARGETS
         ccache --show-stats --verbose
 
     # --- 5. save ccache ---
     - name: Save ccache
-      if: always()
+      if: always() && inputs.save_cache == 'true'
       uses: ./.github/actions/fork-save-cache
       with:
         path: .ccache

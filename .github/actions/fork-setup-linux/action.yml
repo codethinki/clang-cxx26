@@ -9,11 +9,19 @@ runs:
       shell: bash
       run: |
         sudo apt-get update
-        sudo apt-get install --yes ccache ninja-build clang-18 lld-18 m4 xz-utils zstd python3-psutil
+        sudo apt-get install --yes ccache ninja-build clang-18 lld-18 locales m4 xz-utils zstd python3-psutil
         echo "CC=/usr/lib/llvm-18/bin/clang" >> "$GITHUB_ENV"
         echo "CXX=/usr/lib/llvm-18/bin/clang++" >> "$GITHUB_ENV"
 
-    # --- 2. MPFR/GMP (constexpr transcendental <cmath>, see cxx26/toolchain) ---
+    # --- 2. locales of the libc++ tests (without them, these tests are skipped) ---
+    - name: Generate locales
+      shell: bash
+      run: |
+        printf '%s\n' 'en_US.UTF-8 UTF-8' 'fr_FR.UTF-8 UTF-8' 'ja_JP.UTF-8 UTF-8' 'ru_RU.UTF-8 UTF-8' \
+          'zh_CN.UTF-8 UTF-8' 'fr_CA ISO-8859-1' 'cs_CZ ISO-8859-2' | sudo tee -a /etc/locale.gen
+        sudo locale-gen
+
+    # --- 3. MPFR/GMP (constexpr transcendental <cmath>, see cxx26/toolchain) ---
     - name: Restore MPFR/GMP
       id: mpfr
       uses: actions/cache@v6

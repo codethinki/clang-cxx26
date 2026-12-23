@@ -21,8 +21,29 @@ on:
 permissions: { contents: read, packages: write }
 
 jobs:
+  select:
+    name: Select tests
+    runs-on: ubuntu-24.04
+    outputs:
+      check_targets: ${{ steps.select.outputs.check_targets }}
+      runtime_check_targets: ${{ steps.select.outputs.runtime_check_targets }}
+      runtime_lit_filter: ${{ steps.select.outputs.runtime_lit_filter }}
+      libcxx: ${{ steps.select.outputs.libcxx }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          sparse-checkout: .ci
+
+      - name: Select tests
+        id: select
+        env:
+          CHECK_TARGETS_OVERRIDE: ${{ inputs.check_targets }}
+        run: python3 .ci/fork/select_tests.py Windows | tee -a "$GITHUB_OUTPUT"
+
   build-test:
     name: Build & Test
+    needs: select
     runs-on: windows-2025
     timeout-minutes: 350
     steps:
@@ -40,13 +61,6 @@ jobs:
       - name: Set up Windows
         uses: ./.github/actions/fork-setup-windows
 
-      - name: Select tests
-        id: select
-        shell: bash
-        env:
-          CHECK_TARGETS_OVERRIDE: ${{ inputs.check_targets }}
-        run: python .ci/fork/select_tests.py Windows >> "$GITHUB_OUTPUT"
-
       - name: Build
         uses: ./.github/actions/fork-build-clang
         with:
@@ -56,7 +70,49 @@ jobs:
         if: inputs.run_tests
         uses: ./.github/actions/fork-test-clang
         with:
-          check_targets: ${{ steps.select.outputs.check_targets }}
-          runtime_check_targets: ${{ steps.select.outputs.runtime_check_targets }}
-          runtime_lit_filter: ${{ steps.select.outputs.runtime_lit_filter }}
+          check_targets: ${{ needs.select.outputs.check_targets }}
+          runtime_check_targets: ${{ needs.select.outputs.runtime_check_targets }}
+          runtime_lit_filter: ${{ needs.select.outputs.runtime_lit_filter }}
           lit_filter: ${{ inputs.lit_filter }}
+
+  # The whole libc++ suite takes some hours on one runner, so several share it.
+  # The configuration is upstream's clang-cl-dll (libcxx/utils/ci/run-buildbot),
+  # with the compiler of this commit instead of a release.
+  libcxx:
+    name: libc++ ${{ matrix.shard }}/4
+    needs: select
+    if: inputs.run_tests && needs.select.outputs.libcxx == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Configure git
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+
+      - uses: actions/checkout@v7
+
+      - name: Set up Windows
+        uses: ./.github/actions/fork-setup-windows
+
+      - name: Build
+        uses: ./.github/actions/fork-build-clang
+        with:
+          platform: windows
+          targets: runtimes
+          save_cache: false
+
+      - name: Test
+        shell: bash
+        env:
+          LIT_NUM_SHARDS: 4
+          LIT_RUN_SHARD: ${{ matrix.shard }}
+          FILTER: ${{ inputs.lit_filter }}
+        run: |
+          if [ -n "$FILTER" ]; then export LIT_FILTER="$FILTER"; fi
+          ninja -C build check-cxx
