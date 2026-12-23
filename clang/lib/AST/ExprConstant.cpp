@@ -609,6 +609,11 @@ namespace {
     typedef std::map<MapKeyTy, APValue> MapTy;
     /// Temporaries - Temporary lvalues materialized within this stack frame.
     MapTy Temporaries;
+    /// The temporary with the highest version for each key. Nearly every lookup
+    /// is for one of these, while Temporaries also keeps those of all earlier
+    /// loop iterations and calls.
+    llvm::SmallDenseMap<const void *, MapTy::value_type *, 4>
+        CurrentTemporaries;
 
     /// CallRange - The source range of the call expression for this call.
     SourceRange CallRange;
@@ -656,27 +661,25 @@ namespace {
 
     // Return the temporary for Key whose version number is Version.
     APValue *getTemporary(const void *Key, unsigned Version) {
-      MapKeyTy KV(Key, Version);
-      auto LB = Temporaries.lower_bound(KV);
-      if (LB != Temporaries.end() && LB->first == KV)
-        return &LB->second;
-      return nullptr;
+      MapTy::value_type *Current = CurrentTemporaries.lookup(Key);
+      if (!Current)
+        return nullptr;
+      if (Current->first.second == Version)
+        return &Current->second;
+      auto It = Temporaries.find(MapKeyTy(Key, Version));
+      return It != Temporaries.end() ? &It->second : nullptr;
     }
 
     // Return the current temporary for Key in the map.
     APValue *getCurrentTemporary(const void *Key) {
-      auto UB = Temporaries.upper_bound(MapKeyTy(Key, UINT_MAX));
-      if (UB != Temporaries.begin() && std::prev(UB)->first.first == Key)
-        return &std::prev(UB)->second;
-      return nullptr;
+      MapTy::value_type *Current = CurrentTemporaries.lookup(Key);
+      return Current ? &Current->second : nullptr;
     }
 
     // Return the version number of the current temporary for Key.
     unsigned getCurrentTemporaryVersion(const void *Key) const {
-      auto UB = Temporaries.upper_bound(MapKeyTy(Key, UINT_MAX));
-      if (UB != Temporaries.begin() && std::prev(UB)->first.first == Key)
-        return std::prev(UB)->first.second;
-      return 0;
+      MapTy::value_type *Current = CurrentTemporaries.lookup(Key);
+      return Current ? Current->first.second : 0;
     }
 
     /// Allocate storage for an object of type T in this stack frame.
@@ -2084,9 +2087,9 @@ static bool EvaluateFloat(const Expr *E, APFloat &Result, EvalInfo &Info);
 static bool EvaluateComplex(const Expr *E, ComplexValue &Res, EvalInfo &Info);
 static bool EvaluateAtomic(const Expr *E, const LValue *This, APValue &Result,
                            EvalInfo &Info);
-/// \param IsFullExpr false if \p E is an operand of the expression that is being
-/// evaluated: a live allocation or a pending exception is no error then, because
-/// the rest of the evaluation can still handle it.
+/// \param IsFullExpr false if \p E is an operand of the expression that is
+/// being evaluated: a live allocation or a pending exception is no error then,
+/// because the rest of the evaluation can still handle it.
 static bool EvaluateAsRValue(EvalInfo &Info, const Expr *E, APValue &Result,
                              bool IsFullExpr = false);
 static bool EvaluateBuiltinStrLen(const Expr *E, uint64_t &Result,
@@ -2140,8 +2143,13 @@ APValue &CallStackFrame::createLocal(APValue::LValueBase Base, const void *Key,
                                      QualType T, ScopeKind Scope) {
   assert(Base.getCallIndex() == Index && "lvalue for wrong frame");
   unsigned Version = Base.getVersion();
-  APValue &Result = Temporaries[MapKeyTy(Key, Version)];
+  MapTy::value_type &Entry =
+      *Temporaries.try_emplace(MapKeyTy(Key, Version)).first;
+  APValue &Result = Entry.second;
   assert(Result.isAbsent() && "local created multiple times");
+  MapTy::value_type *&Current = CurrentTemporaries[Key];
+  if (!Current || Current->first.second < Version)
+    Current = &Entry;
 
   // If we're creating a local immediately in the operand of a speculative
   // evaluation, don't register a cleanup to be run outside the speculative
@@ -17474,7 +17482,8 @@ static bool EvaluateBuiltinConstantP(EvalInfo &Info, const Expr *Arg) {
       ArgType->isAnyComplexType() || ArgType->isPointerType() ||
       ArgType->isNullPtrType()) {
     APValue V;
-    if (!::EvaluateAsRValue(Info, Arg, V, /*IsFullExpr=*/true) || Info.EvalStatus.HasSideEffects) {
+    if (!::EvaluateAsRValue(Info, Arg, V, /*IsFullExpr=*/true) ||
+        Info.EvalStatus.HasSideEffects) {
       Fold.keepDiagnostics();
       return false;
     }
@@ -24080,7 +24089,8 @@ APSInt Expr::EvaluateKnownConstIntCheckOverflow(
   Info.InConstantContext = true;
   Info.CheckingForUndefinedBehavior = true;
 
-  bool Result = ::EvaluateAsRValue(Info, this, EVResult.Val, /*IsFullExpr=*/true);
+  bool Result =
+      ::EvaluateAsRValue(Info, this, EVResult.Val, /*IsFullExpr=*/true);
   (void)Result;
   assert(Result && "Could not evaluate expression");
   assert(EVResult.Val.isInt() && "Expression did not evaluate to integer");
@@ -24688,7 +24698,8 @@ bool Expr::isCXX11ConstantExpr(const ASTContext &Ctx, APValue *Result) const {
   EvalInfo Info(Ctx, Status, EvaluationMode::ConstantExpression);
 
   bool IsConstExpr =
-      ::EvaluateAsRValue(Info, this, Result ? *Result : Scratch, /*IsFullExpr=*/true) &&
+      ::EvaluateAsRValue(Info, this, Result ? *Result : Scratch,
+                         /*IsFullExpr=*/true) &&
       // FIXME: We don't produce a diagnostic for this, but the callers that
       // call us on arbitrary full-expressions should generally not care.
       Info.discardCleanups() && !Status.HasSideEffects;

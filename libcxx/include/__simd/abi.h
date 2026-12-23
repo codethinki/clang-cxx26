@@ -104,6 +104,34 @@ inline constexpr __simd_size_type __native_width_v = __native_width<_Tp>::value;
 template <class _Tp>
 using __native_abi _LIBCPP_NODEBUG = __deduce_abi_t<_Tp, __native_width_v<_Tp>>;
 
+// The compiler's own vector of _Np elements. An operation on it is one step for the constant evaluator, where a loop
+// over the elements takes several steps for each of them; that is about 20 times slower for a vec<char, 64>. basic_vec
+// and basic_mask stay arrays, and __builtin_bit_cast converts between the two. That needs the same size, so the number
+// of elements has to be a power of two: a vector of three elements has the size of four.
+#  if __has_extension(attribute_ext_vector_type) && __has_builtin(__builtin_convertvector)
+template <class _Tp, __simd_size_type _Np>
+using __builtin_vec _LIBCPP_NODEBUG = _Tp __attribute__((__ext_vector_type__(_Np)));
+
+template <class _Tp, __simd_size_type _Np>
+inline constexpr bool __has_builtin_vec = !__vectorizable_complex<_Tp> && (_Np & (_Np - 1)) == 0;
+#  else
+template <class _Tp, __simd_size_type _Np>
+using __builtin_vec _LIBCPP_NODEBUG = void;
+
+template <class _Tp, __simd_size_type _Np>
+inline constexpr bool __has_builtin_vec = false;
+#  endif
+
+// Whether basic_mask::to_ullong() is one conversion instead of a loop. It goes through a vector of bool, which has one
+// bit for each element, with the first one in the lowest bit on little-endian targets.
+#  if defined(_LIBCPP_LITTLE_ENDIAN)
+template <__simd_size_type _Np>
+inline constexpr bool __has_fast_mask_bits = __has_builtin_vec<signed char, _Np> && _Np >= 8;
+#  else
+template <__simd_size_type _Np>
+inline constexpr bool __has_fast_mask_bits = false;
+#  endif
+
 // [simd.syn]
 template <size_t _Bytes, class _Abi>
 class basic_mask;

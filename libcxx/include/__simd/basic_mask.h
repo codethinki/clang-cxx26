@@ -22,6 +22,7 @@
 #include <__simd/traits.h>
 #include <__simd/vectorizable.h>
 #include <__type_traits/integral_constant.h>
+#include <__type_traits/make_unsigned.h>
 #include <__utility/integer_sequence.h>
 #include <bitset>
 #include <limits>
@@ -97,8 +98,12 @@ public:
 
   // [simd.mask.ctor]/1 -- explicit, and only from bool exactly.
   _LIBCPP_HIDE_FROM_ABI constexpr explicit basic_mask(same_as<value_type> auto __x) noexcept {
-    for (__simd_size_type __i = 0; __i != __size_; ++__i)
-      __storage_[__i] = __x;
+    if constexpr (__has_builtin_vec<signed char, __size_>) {
+      *this = __builtin_bit_cast(basic_mask, __builtin_vec<signed char, __size_>(static_cast<signed char>(__x)));
+    } else {
+      for (__simd_size_type __i = 0; __i != __size_; ++__i)
+        __storage_[__i] = __x;
+    }
   }
 
   // [simd.mask.ctor]/2
@@ -200,13 +205,21 @@ public:
   }
 
   _LIBCPP_HIDE_FROM_ABI constexpr unsigned long long to_ullong() const {
-    constexpr __simd_size_type __n = static_cast<__simd_size_type>(numeric_limits<unsigned long long>::digits);
-    unsigned long long __result    = 0;
-    const __simd_size_type __m     = __size_ < __n ? __size_ : __n;
-    for (__simd_size_type __i = 0; __i != __m; ++__i)
-      if (__storage_[__i])
-        __result |= 1ULL << __i;
-    return __result;
+    if constexpr (__has_fast_mask_bits<__size_>) {
+      using __bits = make_unsigned_t<__integer_from<__size_ / 8>>;
+      return __builtin_bit_cast(
+          __bits,
+          __builtin_convertvector(
+              __builtin_bit_cast(__builtin_vec<signed char, __size_>, *this), __builtin_vec<bool, __size_>));
+    } else {
+      constexpr __simd_size_type __n = static_cast<__simd_size_type>(numeric_limits<unsigned long long>::digits);
+      unsigned long long __result    = 0;
+      const __simd_size_type __m     = __size_ < __n ? __size_ : __n;
+      for (__simd_size_type __i = 0; __i != __m; ++__i)
+        if (__storage_[__i])
+          __result |= 1ULL << __i;
+      return __result;
+    }
   }
 
   // [simd.mask.binary]
