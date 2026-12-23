@@ -158,6 +158,9 @@ if(MSVC)
   # profile historically has only been supported with the static runtime
   # on windows
   set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)
+  # Link with programs of either setting for wide printf formats: libc++ uses
+  # the ISO one, the default is the legacy one.
+  list(APPEND EXTRA_FLAGS -D_CRT_STDIO_ARBITRARY_WIDE_SPECIFIERS)
 endif()
 
 # We don't use the C++ Standard Library here, so avoid including it by mistake.
