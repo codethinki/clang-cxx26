@@ -31,7 +31,17 @@ static std::string to_chars_string(long double value, std::chars_format fmt) {
 int main(int, char**) {
   // The shortest round-trip form and the hexfloat form must match std::to_chars for values that are not
   // exactly representable as a double.
-  const long double values[] = {0.1L, 1.0L / 3, 4e30L, 1e-4000L, 1e4000L, LDBL_MAX, LDBL_MIN, LDBL_TRUE_MIN};
+  const long double values[] = {
+      0.1L,
+      1.0L / 3,
+      4e30L,
+#if LDBL_MAX_10_EXP > 4000
+      1e-4000L,
+      1e4000L,
+#endif
+      LDBL_MAX,
+      LDBL_MIN,
+      LDBL_TRUE_MIN};
   for (long double v : values) {
     assert(std::format("{}", v) == to_chars_string(v, std::chars_format{}));
     assert(std::format("{:a}", v) == to_chars_string(v, std::chars_format::hex));
@@ -51,7 +61,7 @@ int main(int, char**) {
   }
 
   // Precisions beyond what a stack buffer holds.
-  std::string wide = std::format("{:.5000f}", 1e-4000L);
+  std::string wide = std::format("{:.5000f}", LDBL_MIN);
   assert(wide.size() == 5002);
   assert(std::format("{:.0f}", LDBL_MAX).size() == static_cast<std::size_t>(LDBL_MAX_10_EXP) + 1);
 
