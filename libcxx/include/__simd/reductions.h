@@ -43,18 +43,26 @@ namespace simd {
 
 template <size_t _Bytes, class _Abi>
 _LIBCPP_HIDE_FROM_ABI constexpr bool all_of(const basic_mask<_Bytes, _Abi>& __k) noexcept {
-  for (__simd_size_type __i = 0; __i != basic_mask<_Bytes, _Abi>::size(); ++__i)
-    if (!__k[__i])
-      return false;
-  return true;
+  if constexpr (__has_fast_mask_bits<basic_mask<_Bytes, _Abi>::size()>) {
+    return __k.to_ullong() == (~0ULL >> (64 - basic_mask<_Bytes, _Abi>::size()));
+  } else {
+    for (__simd_size_type __i = 0; __i != basic_mask<_Bytes, _Abi>::size(); ++__i)
+      if (!__k[__i])
+        return false;
+    return true;
+  }
 }
 
 template <size_t _Bytes, class _Abi>
 _LIBCPP_HIDE_FROM_ABI constexpr bool any_of(const basic_mask<_Bytes, _Abi>& __k) noexcept {
-  for (__simd_size_type __i = 0; __i != basic_mask<_Bytes, _Abi>::size(); ++__i)
-    if (__k[__i])
-      return true;
-  return false;
+  if constexpr (__has_fast_mask_bits<basic_mask<_Bytes, _Abi>::size()>) {
+    return __k.to_ullong() != 0;
+  } else {
+    for (__simd_size_type __i = 0; __i != basic_mask<_Bytes, _Abi>::size(); ++__i)
+      if (__k[__i])
+        return true;
+    return false;
+  }
 }
 
 template <size_t _Bytes, class _Abi>
@@ -64,29 +72,41 @@ _LIBCPP_HIDE_FROM_ABI constexpr bool none_of(const basic_mask<_Bytes, _Abi>& __k
 
 template <size_t _Bytes, class _Abi>
 _LIBCPP_HIDE_FROM_ABI constexpr __simd_size_type reduce_count(const basic_mask<_Bytes, _Abi>& __k) noexcept {
-  __simd_size_type __result = 0;
-  for (__simd_size_type __i = 0; __i != basic_mask<_Bytes, _Abi>::size(); ++__i)
-    __result += __k[__i];
-  return __result;
+  if constexpr (__has_fast_mask_bits<basic_mask<_Bytes, _Abi>::size()>) {
+    return __builtin_popcountll(__k.to_ullong());
+  } else {
+    __simd_size_type __result = 0;
+    for (__simd_size_type __i = 0; __i != basic_mask<_Bytes, _Abi>::size(); ++__i)
+      __result += __k[__i];
+    return __result;
+  }
 }
 
 // [simd.mask.reductions]/5-6: Preconditions any_of(k).
 template <size_t _Bytes, class _Abi>
 _LIBCPP_HIDE_FROM_ABI constexpr __simd_size_type reduce_min_index(const basic_mask<_Bytes, _Abi>& __k) {
   _LIBCPP_ASSERT_UNCATEGORIZED(any_of(__k), "simd::reduce_min_index: no element of the mask is set");
-  for (__simd_size_type __i = 0; __i != basic_mask<_Bytes, _Abi>::size(); ++__i)
-    if (__k[__i])
-      return __i;
-  __builtin_unreachable();
+  if constexpr (__has_fast_mask_bits<basic_mask<_Bytes, _Abi>::size()>) {
+    return __builtin_ctzll(__k.to_ullong());
+  } else {
+    for (__simd_size_type __i = 0; __i != basic_mask<_Bytes, _Abi>::size(); ++__i)
+      if (__k[__i])
+        return __i;
+    __builtin_unreachable();
+  }
 }
 
 template <size_t _Bytes, class _Abi>
 _LIBCPP_HIDE_FROM_ABI constexpr __simd_size_type reduce_max_index(const basic_mask<_Bytes, _Abi>& __k) {
   _LIBCPP_ASSERT_UNCATEGORIZED(any_of(__k), "simd::reduce_max_index: no element of the mask is set");
-  for (__simd_size_type __i = basic_mask<_Bytes, _Abi>::size(); __i != 0; --__i)
-    if (__k[__i - 1])
-      return __i - 1;
-  __builtin_unreachable();
+  if constexpr (__has_fast_mask_bits<basic_mask<_Bytes, _Abi>::size()>) {
+    return 63 - __builtin_clzll(__k.to_ullong());
+  } else {
+    for (__simd_size_type __i = basic_mask<_Bytes, _Abi>::size(); __i != 0; --__i)
+      if (__k[__i - 1])
+        return __i - 1;
+    __builtin_unreachable();
+  }
 }
 
 // [simd.mask.reductions]/9-12: scalar-bool overloads.
