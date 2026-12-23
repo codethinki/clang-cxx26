@@ -89,3 +89,13 @@ foreach ($component in "clang", "clang-resource-headers", "clang-scan-deps", "cl
 }
 Invoke-Checked "install the runtimes" { cmake --install "$build/runtimes/runtimes-bins" --prefix $Prefix | Out-Null }
 Copy-Item $ProfileData "$Prefix/share/clang.profdata"
+
+# The program and c++.dll must share one C runtime.
+Invoke-Checked "check the install" {
+  $env:PATH = "$Prefix/bin;$env:PATH"
+  $check = "$build/check-install.exe"
+  & "$Prefix/bin/clang++.exe" -std=c++26 -nostdinc++ -isystem "$Prefix/include/c++/v1" -D_DLL -D_MT -fexceptions `
+    "$PSScriptRoot/check-install.cpp" -o $check -fuse-ld=lld -nostdlib -nostartfiles "-L$Prefix/lib" `
+    -lc++ -lmsvcrt -lmsvcprt -lvcruntime -lucrt -lkernel32 "-Wl,/subsystem:console"
+  if ($LASTEXITCODE -eq 0) { & $check }
+}
