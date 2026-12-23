@@ -31,6 +31,8 @@
 #include "platform_support.h" // locale name macros
 #include "test_macros.h"
 
+// <langinfo.h> of glibc, which <locale> includes, defines a macro with this name.
+#undef THOUSANDS_SEP
 #ifdef _AIX
 // the AIX libc expects U202F as LC_MONETARY thousands_sep
 #  define THOUSANDS_SEP L"\u202F"

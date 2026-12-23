@@ -108,7 +108,7 @@ int main(int, char**) {
     TEST_LIBCPP_ASSERT_FAILURE((m[std::array<int, 3>{3, 3, 9}]), "mdspan: operator[] out of bounds access");
     TEST_LIBCPP_ASSERT_FAILURE((m[std::array<int, 3>{5, 7, 9}]), "mdspan: operator[] out of bounds access");
     // Valid index via the same overload does not fire.
-    assert(&m[std::array<int, 3>{0, 0, 0}] == &m[0, 0, 0]);
+    assert((&m[std::array<int, 3>{0, 0, 0}] == &m[0, 0, 0]));
   }
   // Same checks, but through the span<OtherIndexType, rank()> overload.
   {
@@ -134,7 +134,7 @@ int main(int, char**) {
     idx[1] = 0;
     idx[2] = 0;
     std::span<int, 3> s(idx);
-    assert(&m[s] == &m[0, 0, 0]);
+    assert((&m[s] == &m[0, 0, 0]));
   }
   return 0;
 }
