@@ -8,9 +8,6 @@
 
 // bool signbit(floating-point-type x); // constexpr since C++23
 
-// We don't control the implementation on windows
-// UNSUPPORTED: windows
-
 // These compilers don't support constexpr `__builtin_signbit` yet.
 // UNSUPPORTED: apple-clang-17
 

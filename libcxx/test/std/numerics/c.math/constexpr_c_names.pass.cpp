@@ -65,12 +65,14 @@ static_assert(std::nextdown(-INFINITY) == -INFINITY);
 static_assert(std::nextdown(INFINITY) < INFINITY);
 static_assert(std::isnan(std::nextup(NAN)));
 static_assert(std::isnan(std::nextdown(NAN)));
+static_assert(::nextup(1.0) == 1.0000000000000002);
+#  ifndef _WIN32 // The Windows C library does not have these C23 functions.
 static_assert(std::nextupf(1.0f) == 1.0000001f);
 static_assert(std::nextdownf(1.0f) < 1.0f);
 static_assert(std::nextupl(1.0L) > 1.0L);
 static_assert(std::nextdownl(1.0L) < 1.0L);
-static_assert(::nextup(1.0) == 1.0000000000000002);
 static_assert(::nextdownf(1.0f) < 1.0f);
+#  endif
 #endif // TEST_STD_VER >= 26
 
 int main(int, char**) { return 0; }
