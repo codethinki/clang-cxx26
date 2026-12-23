@@ -40,11 +40,11 @@ void test_collapsed_dimensions() {
 
   auto middle = std::submdspan(m, std::full_extent, 0, std::full_extent);
   assert(middle.stride(0) == 9 && middle.stride(1) == 1);
-  assert((middle[1, 1] == m[1, 0, 1]) && middle[1, 1] == 10);
+  assert(((middle[1, 1] == m[1, 0, 1]) && middle[1, 1] == 10));
 
   auto last = std::submdspan(m, std::full_extent, std::full_extent, 1);
   assert(last.stride(0) == 9 && last.stride(1) == 3);
-  assert((last[1, 1] == m[1, 1, 1]) && last[1, 1] == 13);
+  assert(((last[1, 1] == m[1, 1, 1]) && last[1, 1] == 13));
 
   std::mdspan<int, std::extents<int, 3, 3, 3>, std::layout_left> l(a);
   auto lmiddle = std::submdspan(l, std::full_extent, 0, std::full_extent);

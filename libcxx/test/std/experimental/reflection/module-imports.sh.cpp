@@ -1,10 +1,10 @@
 // FILE_DEPENDENCIES: example-module.cppm
 //
 // RUN: mkdir %t
-// RUN: %{cxx} %{compile_flags} -std=c++26 \
+// RUN: %{cxx} %{flags} %{compile_flags} -std=c++26 \
 // RUN: \
 // RUN:     --precompile example-module.cppm -o %t/example-module.pcm
-// RUN: %{cxx} %{compile_flags} %{link_flags} -std=c++26 \
+// RUN: %{cxx} %{flags} %{compile_flags} %{link_flags} -std=c++26 \
 // RUN: \
 // RUN:     -fmodule-file=Example=%t/example-module.pcm %t/example-module.pcm \
 // RUN:     module-imports.sh.cpp -o %t/module-imports.sh.cpp.tsk

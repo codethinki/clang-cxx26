@@ -1,5 +1,8 @@
 // ADDITIONAL_COMPILE_FLAGS: -std=c++26 -fcontract-evaluation-semantic=observe
 
+// A program cannot replace the handler that a DLL calls: PE/COFF has no weak symbols across DLLs.
+// XFAIL: windows-dll
+
 // [basic.contract.handler]: no standard header declares the default
 // contract-violation handler, so a program may replace it with a handler that
 // is declared noexcept.

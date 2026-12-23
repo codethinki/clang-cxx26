@@ -9,6 +9,9 @@
 // REQUIRES: clang
 // UNSUPPORTED: c++03
 
+// This reads the dump of an Itanium vtable; there are no frozen C++03 headers to be compatible with for the MSVC ABI.
+// UNSUPPORTED: msvc
+
 // <streambuf>
 
 // The virtual function table of basic_streambuf is shared with the frozen C++03 headers (and with code compiled against

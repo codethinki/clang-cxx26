@@ -153,6 +153,7 @@ struct ContractLoc {
       return true;
     }
     assert(false);
+    return true;
   }
 
   std::string get_source_line() const {

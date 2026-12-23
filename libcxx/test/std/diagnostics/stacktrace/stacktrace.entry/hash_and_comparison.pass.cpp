@@ -8,6 +8,9 @@
 
 // UNSUPPORTED: c++03, c++11, c++14, c++17, c++20, c++23
 
+// <stacktrace> is only implemented for ELF and DWARF: a trace is always empty here.
+// XFAIL: windows
+
 // <stacktrace>
 
 // class stacktrace_entry;

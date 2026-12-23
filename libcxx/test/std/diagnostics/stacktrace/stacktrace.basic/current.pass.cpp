@@ -8,6 +8,9 @@
 
 // UNSUPPORTED: c++03, c++11, c++14, c++17, c++20, c++23
 
+// <stacktrace> is only implemented for ELF and DWARF: a trace is always empty here.
+// XFAIL: windows
+
 // This test specifically needs debug info to exercise real DWARF resolution
 // (source_file()/source_line()), unlike the rest of this directory. It also
 // needs -rdynamic: description() resolves symbols via dladdr(), which for

@@ -63,7 +63,13 @@ template <class T> struct RQ {
   template <class U = T> int get() && { return 2; }
 };
 
-template <meta::info R> int probe() { return 1; }
+// The variable keeps linkers that fold identical functions (/OPT:ICF, the
+// default on Windows) from giving two specializations the same address.
+template <meta::info R>
+int probe() {
+  static int result = 1;
+  return result;
+}
 
 int main() {
   // All four value() siblings of a specialization must instantiate probe<m>

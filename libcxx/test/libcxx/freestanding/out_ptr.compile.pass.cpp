@@ -9,15 +9,15 @@
 #include "test_macros.h"
 
 int main(int, char**) {
-  int* __raw = nullptr;
-  std::unique_ptr<int> __ptr;
+  int* raw = nullptr;
+  std::unique_ptr<int> ptr;
   {
-    auto __out_handle = std::out_ptr(__ptr);
-    *static_cast<int**>(__out_handle) = __raw;
+    auto out_handle                 = std::out_ptr(ptr);
+    *static_cast<int**>(out_handle) = raw;
   }
   {
-    auto __inout = std::inout_ptr(__ptr);
-    *static_cast<int**>(__inout) = __raw;
+    auto inout_handle                 = std::inout_ptr(ptr);
+    *static_cast<int**>(inout_handle) = raw;
   }
   return 0;
 }

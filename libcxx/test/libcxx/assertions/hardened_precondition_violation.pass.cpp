@@ -15,6 +15,9 @@
 // ADDITIONAL_COMPILE_FLAGS: -U_LIBCPP_HARDENING_MODE -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG
 // ADDITIONAL_COMPILE_FLAGS: -U_LIBCPP_ASSERTION_SEMANTIC -D_LIBCPP_ASSERTION_SEMANTIC=_LIBCPP_ASSERTION_SEMANTIC_ENFORCE
 
+// A program cannot replace the handler that a DLL calls: PE/COFF has no weak symbols across DLLs.
+// XFAIL: windows-dll
+
 #include <cassert>
 #include <contracts>
 #include <cstdlib>

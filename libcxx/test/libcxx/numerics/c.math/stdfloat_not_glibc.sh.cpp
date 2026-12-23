@@ -8,6 +8,9 @@
 
 // UNSUPPORTED: c++03, c++11, c++14, c++17, c++20
 
+// CASE=1 pretends to have an old glibc, which needs its <features.h>.
+// UNSUPPORTED: windows
+
 // <cmath>
 
 // __math/stdfloat.h declares the glibc binary128 libm functions only with glibc 2.26 or newer. __GLIBC_PREREQ is a

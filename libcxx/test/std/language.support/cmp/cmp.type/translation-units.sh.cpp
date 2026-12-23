@@ -9,9 +9,9 @@
 // UNSUPPORTED: c++03, c++11, c++14, c++17, c++20, c++23
 // UNSUPPORTED: gcc-15
 
-// RUN: %{cxx} %{compile_flags} -DFIRST_TU -c %s -o %t.first.o
-// RUN: %{cxx} %{compile_flags} -c %s -o %t.second.o
-// RUN: %{cxx} %{link_flags} %t.first.o %t.second.o -o %t.exe
+// RUN: %{cxx} %{flags} %{compile_flags} -DFIRST_TU -c %s -o %t.first.o
+// RUN: %{cxx} %{flags} %{compile_flags} -c %s -o %t.second.o
+// RUN: %{cxx} %{flags} %{link_flags} %t.first.o %t.second.o -o %t.exe
 // RUN: %{exec} %t.exe
 
 // The two translation units declare the same types in opposite orders and

@@ -33,7 +33,7 @@ static_assert(can_broadcast<fvec, float>);
 static_assert(can_broadcast<fvec, std::integral_constant<int, 16777216>>);  // 2^24 is representable by float
 static_assert(!can_broadcast<fvec, std::integral_constant<int, 16777217>>); // 2^24 + 1 is not
 static_assert(can_broadcast<ivec, std::integral_constant<long, 7>>);
-static_assert(!can_broadcast<ivec, std::integral_constant<long, 4294967296L>>);
+static_assert(!can_broadcast<ivec, std::integral_constant<long long, 4294967296LL>>);
 static_assert(can_broadcast<bvec, std::integral_constant<int, 255>>);
 static_assert(!can_broadcast<bvec, std::integral_constant<int, 256>>);
 static_assert(!can_broadcast<bvec, std::integral_constant<int, -1>>); // changes sign
