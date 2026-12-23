@@ -66,8 +66,49 @@ consteval bool test_array_factories() {
   return bounded[1] == 4 && unbounded[2] == 8 && bounded.use_count() == 1 && unbounded.use_count() == 1;
 }
 
+// The control block has to destroy a deleter with a non-trivial destructor exactly once.
+struct owning_deleter {
+  int* destroyed;
+  int* owned = new int(1);
+
+  constexpr explicit owning_deleter(int* d) : destroyed(d) {}
+  constexpr owning_deleter(owning_deleter&& other) : destroyed(other.destroyed), owned(other.owned) {
+    other.owned = nullptr;
+  }
+  constexpr ~owning_deleter() {
+    if (owned)
+      ++*destroyed;
+    delete owned;
+  }
+  constexpr void operator()(int* p) const { delete p; }
+};
+
+constexpr bool test_deleter_destruction() {
+  int destroyed = 0;
+  {
+    std::shared_ptr<int> p(new int(1), owning_deleter(&destroyed));
+    std::weak_ptr<int> w(p);
+    p.reset();
+    if (!w.expired())
+      return false;
+  }
+  if (destroyed != 1)
+    return false;
+  {
+    std::shared_ptr<int> p(new int(1), owning_deleter(&destroyed), std::allocator<int>());
+    std::weak_ptr<int> w(p);
+    p.reset();
+    if (!w.expired())
+      return false;
+  }
+  return destroyed == 2;
+}
+
 static_assert(test_shared_ptr());
 static_assert(test_assignment_and_enable());
 static_assert(test_array_factories());
+static_assert(test_deleter_destruction());
 
-int main(int, char**) { return !(test_shared_ptr() && test_assignment_and_enable() && test_array_factories()); }
+int main(int, char**) {
+  return !(test_shared_ptr() && test_assignment_and_enable() && test_array_factories() && test_deleter_destruction());
+}
