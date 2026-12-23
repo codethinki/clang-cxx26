@@ -21,9 +21,10 @@
 
 #include "test_macros.h"
 
-static std::string to_chars_string(long double value, std::chars_format fmt) {
+template <class... Format>
+static std::string to_chars_string(long double value, Format... fmt) {
   char buffer[128];
-  auto r = std::to_chars(buffer, buffer + sizeof(buffer), value, fmt);
+  auto r = std::to_chars(buffer, buffer + sizeof(buffer), value, fmt...);
   assert(r.ec == std::errc{});
   return std::string(buffer, r.ptr);
 }
@@ -43,9 +44,9 @@ int main(int, char**) {
       LDBL_MIN,
       LDBL_TRUE_MIN};
   for (long double v : values) {
-    assert(std::format("{}", v) == to_chars_string(v, std::chars_format{}));
+    assert(std::format("{}", v) == to_chars_string(v));
     assert(std::format("{:a}", v) == to_chars_string(v, std::chars_format::hex));
-    assert(std::format("{}", -v) == "-" + to_chars_string(v, std::chars_format{}));
+    assert(std::format("{}", -v) == "-" + to_chars_string(v));
   }
 
   assert(std::format("{}", 0.1L) == "0.1");
