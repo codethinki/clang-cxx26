@@ -104,6 +104,7 @@ endif()
 if(WIN32)
   list(APPEND LIBCXX_SOURCES
     support/win32/compiler_rt_shims.cpp
+    support/win32/cxx26_members.cpp
     support/win32/locale_win32.cpp
     support/win32/support.cpp
     )
@@ -218,6 +219,9 @@ endif()
 # it needs the C++26 mode, otherwise the header declares nothing and the translation unit does not compile.
 set_source_files_properties(contracts.cpp PROPERTIES COMPILE_OPTIONS "${LIBCXX_CXX26_FILE_OPTION}")
 
+# This file exists to export members that are only declared in the C++26 mode.
+set_source_files_properties(support/win32/cxx26_members.cpp PROPERTIES COMPILE_OPTIONS "${LIBCXX_CXX26_FILE_OPTION}")
+
 # Build the shared library.
 add_library(cxx_shared SHARED ${LIBCXX_SOURCES} ${LIBCXX_HEADERS})
 target_include_directories(cxx_shared PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -251,6 +255,15 @@ if (LIBCXX_STATICALLY_LINK_ABI_IN_SHARED_LIBRARY)
   target_link_libraries(cxx_shared PRIVATE libcxx-abi-shared-objects)
 else()
   target_link_libraries(cxx_shared PUBLIC libcxx-abi-shared)
+endif()
+
+# The compiler calls these functions of compiler-rt for std::float16_t and std::bfloat16_t. The driver does not link
+# compiler-rt by default for the MSVC environment, so programs get them from the DLL, which contains them anyway
+# (see also support/win32/compiler_rt_shims.cpp).
+if (MSVC AND LIBCXX_USE_COMPILER_RT AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|x86_64)$")
+  foreach(function __extendhfsf2 __truncsfhf2 __truncdfhf2 __truncsfbf2 __truncdfbf2)
+    target_link_options(cxx_shared PRIVATE "LINKER:/export:${function}")
+  endforeach()
 endif()
 
 # Maybe force some symbols to be weak, not weak or not exported.
