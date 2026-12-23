@@ -2084,9 +2084,9 @@ static bool EvaluateFloat(const Expr *E, APFloat &Result, EvalInfo &Info);
 static bool EvaluateComplex(const Expr *E, ComplexValue &Res, EvalInfo &Info);
 static bool EvaluateAtomic(const Expr *E, const LValue *This, APValue &Result,
                            EvalInfo &Info);
-/// \param IsFullExpr false if \p E is an operand of the expression that is being
-/// evaluated: a live allocation or a pending exception is no error then, because
-/// the rest of the evaluation can still handle it.
+/// \param IsFullExpr false if \p E is an operand of the expression that is
+/// being evaluated: a live allocation or a pending exception is no error then,
+/// because the rest of the evaluation can still handle it.
 static bool EvaluateAsRValue(EvalInfo &Info, const Expr *E, APValue &Result,
                              bool IsFullExpr = false);
 static bool EvaluateBuiltinStrLen(const Expr *E, uint64_t &Result,
@@ -17474,7 +17474,8 @@ static bool EvaluateBuiltinConstantP(EvalInfo &Info, const Expr *Arg) {
       ArgType->isAnyComplexType() || ArgType->isPointerType() ||
       ArgType->isNullPtrType()) {
     APValue V;
-    if (!::EvaluateAsRValue(Info, Arg, V, /*IsFullExpr=*/true) || Info.EvalStatus.HasSideEffects) {
+    if (!::EvaluateAsRValue(Info, Arg, V, /*IsFullExpr=*/true) ||
+        Info.EvalStatus.HasSideEffects) {
       Fold.keepDiagnostics();
       return false;
     }
@@ -24080,7 +24081,8 @@ APSInt Expr::EvaluateKnownConstIntCheckOverflow(
   Info.InConstantContext = true;
   Info.CheckingForUndefinedBehavior = true;
 
-  bool Result = ::EvaluateAsRValue(Info, this, EVResult.Val, /*IsFullExpr=*/true);
+  bool Result =
+      ::EvaluateAsRValue(Info, this, EVResult.Val, /*IsFullExpr=*/true);
   (void)Result;
   assert(Result && "Could not evaluate expression");
   assert(EVResult.Val.isInt() && "Expression did not evaluate to integer");
@@ -24688,7 +24690,8 @@ bool Expr::isCXX11ConstantExpr(const ASTContext &Ctx, APValue *Result) const {
   EvalInfo Info(Ctx, Status, EvaluationMode::ConstantExpression);
 
   bool IsConstExpr =
-      ::EvaluateAsRValue(Info, this, Result ? *Result : Scratch, /*IsFullExpr=*/true) &&
+      ::EvaluateAsRValue(Info, this, Result ? *Result : Scratch,
+                         /*IsFullExpr=*/true) &&
       // FIXME: We don't produce a diagnostic for this, but the callers that
       // call us on arbitrary full-expressions should generally not care.
       Info.discardCleanups() && !Status.HasSideEffects;
