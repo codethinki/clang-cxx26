@@ -1239,7 +1239,9 @@ endif()
 # When using clang-cl with an instrumentation-based tool, add clang's library
 # resource directory to the library search path. Because cmake invokes the
 # linker directly, it isn't sufficient to pass -fsanitize=* to the linker.
-if (CLANG_CL AND (LLVM_BUILD_INSTRUMENTED OR LLVM_USE_SANITIZER))
+# (CLANG_CL is also set for clang++, which links through the driver.)
+if (CLANG_CL AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" AND
+    (LLVM_BUILD_INSTRUMENTED OR LLVM_USE_SANITIZER))
   execute_process(
     COMMAND ${CMAKE_CXX_COMPILER} /clang:-print-libgcc-file-name /clang:--rtlib=compiler-rt
     OUTPUT_VARIABLE clang_compiler_rt_file
