@@ -8,8 +8,11 @@ narrows it to what fits a hosted runner (4 cores, 6 hours):
 
 - Project check targets run in full, but only for the projects this fork
   builds (clang, clang-tools-extra, lld, llvm).
-- Runtime test suites (libc++ and friends) are far too slow to run in full.
-  Only the test directories the change touches run, through LIT_FILTER.
+- Runtime test suites (libc++ and friends) are far too slow to run in full in
+  the same job. Only the test directories the change touches run, through
+  LIT_FILTER.
+- On Windows the whole libc++ suite runs instead, in jobs of its own
+  (libcxx=true), when a file changes that upstream's libc++ CI watches.
 
 Prints GitHub step outputs (key=value lines).
 """
@@ -34,6 +37,16 @@ PLATFORM_RUNTIMES = {
     "Linux": {"libcxx", "libcxxabi", "libunwind"},
     "Windows": {"libcxx"},
 }
+# Platforms with jobs for the whole libc++ suite, and the paths that start them
+# (as in .github/workflows/libcxx-build-and-test.yaml).
+LIBCXX_JOBS_PLATFORMS = {"Windows"}
+LIBCXX_PATHS = (
+    "libcxx/",
+    "runtimes/",
+    "cmake/",
+    ".ci/fork/windows",
+    ".github/workflows/fork-windows-pipeline.yml",
+)
 
 
 def changed_files() -> list[str]:
@@ -55,14 +68,21 @@ def main() -> None:
     # No carriage returns in the step outputs on Windows.
     sys.stdout.reconfigure(newline="\n")
 
-    override = os.environ.get("CHECK_TARGETS_OVERRIDE", "").strip()
+    has_libcxx_jobs = platform in LIBCXX_JOBS_PLATFORMS
+
+    override = os.environ.get("CHECK_TARGETS_OVERRIDE", "").split()
     if override:
-        print(f"check_targets={override}")
+        libcxx = has_libcxx_jobs and "check-cxx" in override
+        if libcxx:
+            override.remove("check-cxx")
+        print(f"check_targets={' '.join(override)}")
         print("runtime_check_targets=")
         print("runtime_lit_filter=")
+        print(f"libcxx={str(libcxx).lower()}")
         return
 
     files = changed_files()
+    libcxx = has_libcxx_jobs and any(path.startswith(LIBCXX_PATHS) for path in files)
     env = compute_projects.get_env_variables(files, platform)
     check_targets = sorted(split(env["project_check_targets"]) & ALLOWED_CHECK_TARGETS)
 
@@ -71,7 +91,7 @@ def main() -> None:
     sources_without_tests = set()
     for path in files:
         project, _, rest = path.partition("/")
-        if project not in PLATFORM_RUNTIMES[platform]:
+        if project not in PLATFORM_RUNTIMES[platform] or (project == "libcxx" and has_libcxx_jobs):
             continue
         if rest.startswith("test/"):
             runtime_targets.add(RUNTIME_CHECK_TARGETS[project])
@@ -91,6 +111,7 @@ def main() -> None:
     print(f"check_targets={' '.join(check_targets)}")
     print(f"runtime_check_targets={' '.join(sorted(runtime_targets)) if lit_filter else ''}")
     print(f"runtime_lit_filter={lit_filter}")
+    print(f"libcxx={str(libcxx).lower()}")
 
 
 if __name__ == "__main__":
