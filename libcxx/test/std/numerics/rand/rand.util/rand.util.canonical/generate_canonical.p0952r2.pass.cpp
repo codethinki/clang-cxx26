@@ -50,6 +50,23 @@ struct ScriptedEngine {
   std::size_t __i = 0;
 };
 
+// Two draws of this engine need more than 64 bits, so S and x do as well.
+template <unsigned long long Range>
+struct WideEngine {
+  using result_type = unsigned long long;
+
+  static constexpr result_type min() { return 0; }
+  static constexpr result_type max() { return Range - 1; }
+
+  result_type operator()() {
+    assert(__i < 2);
+    return __script[__i++];
+  }
+
+  result_type __script[2];
+  std::size_t __i = 0;
+};
+
 int main(int, char**) {
   // digits == 0: r^0 == 1, so k (the smallest integer with R^k >= 1) is 0.
   // No invocations of g are made, and the result is trivially 0.
@@ -150,6 +167,19 @@ int main(int, char**) {
     E r;
     F f = std::generate_canonical<F, std::numeric_limits<F>::digits + 1>(r);
     assert(f == truncate_fp(F(1187105627162056.0) / F(9007199254740992.0)));
+  }
+
+  // R^k > 2^64, once with a power of two and once without. The expected
+  // values are floor(S/x) with S == g0 + R*g1 and x == floor(R^2 / 2^53).
+  {
+    WideEngine<(1ull << 48)> e{{123456789012345, 234567890123456}};
+    double result = std::generate_canonical<double, 53>(e);
+    assert(result == 7506172483950606.0 / 9007199254740992.0);
+  }
+  {
+    WideEngine<(1ull << 40) - 87> e{{123456789012, 987654321098}};
+    double result = std::generate_canonical<double, 53>(e);
+    assert(result == 8090864258077174.0 / 9007199254740992.0);
   }
 
   // mt19937_64's range is exactly 2^64 (max() - min() + 1 wraps to 0 in
