@@ -19,7 +19,9 @@ static_assert(std::is_same_v<decltype(std::sqrt(std::float32_t(4))), std::float3
 static_assert(std::is_same_v<decltype(std::sin(std::float64_t(1))), std::float64_t>);
 static_assert(std::is_same_v<decltype(std::fabs(std::float16_t(1))), std::float16_t>);
 static_assert(std::is_same_v<decltype(std::hypot(std::bfloat16_t(1), std::bfloat16_t(2))), std::bfloat16_t>);
+#ifdef __STDCPP_FLOAT128_T__
 static_assert(std::is_same_v<decltype(std::abs(std::float128_t(1))), std::float128_t>);
+#endif
 
 #define CHECK_UNARY(name, type) static_assert(std::is_same_v<decltype(std::name(type(1))), type>)
 #define CHECK_BINARY(name, type) static_assert(std::is_same_v<decltype(std::name(type(1), type(2))), type>)
@@ -251,13 +253,17 @@ static_assert(std::is_same_v<decltype(std::isgreater(std::float32_t(2), 1.0f)), 
 static_assert(std::is_same_v<decltype(std::isless(std::float16_t(1), std::float16_t(2))), bool>);
 static_assert(std::is_same_v<decltype(std::pow(std::float32_t(2), 2)), std::float32_t>);
 static_assert(std::is_same_v<decltype(std::fma(std::float32_t(2), 2.0f, 1.0f)), std::float32_t>);
+#ifdef __STDCPP_FLOAT128_T__
 static_assert(std::is_same_v<decltype(std::fabs(std::float128_t(1))), std::float128_t>);
 static_assert(std::is_same_v<decltype(std::sqrt(std::float128_t(1))), std::float128_t>);
 static_assert(std::isfinite(std::float128_t(1)));
+#endif
 static_assert(
     std::is_same_v<decltype(std::hypot(std::float16_t(1), std::float16_t(2), std::float16_t(3))), std::float16_t>);
 static_assert(std::fabs(std::float32_t(-2)) == std::float32_t(2));
+#ifdef __STDCPP_FLOAT128_T__
 static_assert(std::isgreater(std::float128_t(2), std::float128_t(1)));
+#endif
 static_assert(std::isless(std::float32_t(1), 2.0f));
 static_assert(std::is_same_v<decltype(std::ilogb(std::float32_t(2))), int>);
 static_assert(std::is_same_v<decltype(std::lrint(std::float32_t(2))), long>);
@@ -269,7 +275,9 @@ static_assert(std::is_same_v<decltype(std::nextafter(std::float32_t(1), 2.0f)), 
 static_assert(std::is_same_v<decltype(std::atan2(std::float32_t(1), 2.0f)), std::float32_t>);
 static_assert(std::is_same_v<decltype(std::hypot(std::float32_t(1), 2.0f)), std::float32_t>);
 static_assert(std::is_same_v<decltype(std::lerp(std::float32_t(1), 2.0f, 0.5f)), std::float32_t>);
+#ifdef __STDCPP_FLOAT128_T__
 static_assert(std::fabs(std::float128_t(-2)) == std::float128_t(2));
+#endif
 template <class Left, class Right>
 concept HasIsGreater = requires(Left left, Right right) { std::isgreater(left, right); };
 static_assert(!HasIsGreater<std::float16_t, std::bfloat16_t>);

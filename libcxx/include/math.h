@@ -400,6 +400,21 @@ namespace __math {
 
 // fpclassify
 
+#      if defined(_LIBCPP_MSVCRT) && _LIBCPP_STD_VER >= 23
+// Since C++23 fpclassify() has to be constexpr. The overloads of the UCRT are not, so ours are preferred over them.
+[[nodiscard]] inline constexpr _LIBCPP_HIDE_FROM_ABI _LIBCPP_PREFERRED_OVERLOAD int fpclassify(float __x) noexcept {
+  return __builtin_fpclassify(FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, __x);
+}
+
+[[nodiscard]] inline constexpr _LIBCPP_HIDE_FROM_ABI _LIBCPP_PREFERRED_OVERLOAD int fpclassify(double __x) noexcept {
+  return __builtin_fpclassify(FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, __x);
+}
+
+[[nodiscard]] inline constexpr _LIBCPP_HIDE_FROM_ABI _LIBCPP_PREFERRED_OVERLOAD int
+fpclassify(long double __x) noexcept {
+  return __builtin_fpclassify(FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, __x);
+}
+#      else
 // template on non-double overloads to make them weaker than same overloads from MSVC runtime
 template <class = int>
 [[__nodiscard__]] inline _LIBCPP_HIDE_FROM_ABI _LIBCPP_CONSTEXPR_SINCE_CXX23 int fpclassify(float __x) _NOEXCEPT {
@@ -415,6 +430,7 @@ template <class = int>
 [[__nodiscard__]] inline _LIBCPP_HIDE_FROM_ABI _LIBCPP_CONSTEXPR_SINCE_CXX23 int fpclassify(long double __x) _NOEXCEPT {
   return __builtin_fpclassify(FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, __x);
 }
+#      endif
 
 template <class _A1, std::__enable_if_t<std::is_integral<_A1>::value, int> = 0>
 [[__nodiscard__]] inline _LIBCPP_HIDE_FROM_ABI _LIBCPP_CONSTEXPR_SINCE_CXX23 int fpclassify(_A1 __x) _NOEXCEPT {
@@ -490,12 +506,12 @@ using std::__math::floor;
 using std::__math::fma;
 using std::__math::fmax;
 using std::__math::fmin;
-#  if _LIBCPP_STD_VER >= 26
+#      if _LIBCPP_STD_VER >= 26
 using std::__math::fmaximum;
 using std::__math::fmaximum_num;
 using std::__math::fminimum;
 using std::__math::fminimum_num;
-#  endif
+#      endif
 using std::__math::fmod;
 using std::__math::frexp;
 using std::__math::hypot;
@@ -515,10 +531,10 @@ using std::__math::modf;
 using std::__math::nearbyint;
 using std::__math::nextafter;
 using std::__math::nexttoward;
-#  if _LIBCPP_STD_VER >= 26
+#      if _LIBCPP_STD_VER >= 26
 using std::__math::nextup;
 using std::__math::nextdown;
-#  endif
+#      endif
 using std::__math::pow;
 using std::__math::remainder;
 using std::__math::remquo;

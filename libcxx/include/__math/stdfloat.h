@@ -502,22 +502,28 @@ _LIBCPP_HIDE_FROM_ABI inline _LIBCPP_CONSTEXPR_SINCE_CXX23 _Float sqrt(_Float __
     return static_cast<_Float>(__builtin_sqrtf(static_cast<float>(__value)));
 }
 
-template <class _Float, __enable_if_t<__is_extended_floating_point_v<_Float>, int> = 0>
+// These four use a constraint and not enable_if: the UCRT has unconstrained templates
+// with the same names, and only a more constrained template is preferred over them.
+template <class _Float>
+  requires __is_extended_floating_point_v<_Float>
 _LIBCPP_HIDE_FROM_ABI inline constexpr bool isnan(_Float __value) _NOEXCEPT {
   return __builtin_isnan(__value);
 }
 
-template <class _Float, __enable_if_t<__is_extended_floating_point_v<_Float>, int> = 0>
+template <class _Float>
+  requires __is_extended_floating_point_v<_Float>
 _LIBCPP_HIDE_FROM_ABI inline constexpr bool isinf(_Float __value) _NOEXCEPT {
   return __builtin_isinf(__value);
 }
 
-template <class _Float, __enable_if_t<__is_extended_floating_point_v<_Float>, int> = 0>
+template <class _Float>
+  requires __is_extended_floating_point_v<_Float>
 _LIBCPP_HIDE_FROM_ABI inline constexpr bool isfinite(_Float __value) _NOEXCEPT {
   return __builtin_isfinite(__value);
 }
 
-template <class _Float, __enable_if_t<__is_extended_floating_point_v<_Float>, int> = 0>
+template <class _Float>
+  requires __is_extended_floating_point_v<_Float>
 _LIBCPP_HIDE_FROM_ABI inline constexpr bool isnormal(_Float __value) _NOEXCEPT {
   return __builtin_isnormal(__value);
 }

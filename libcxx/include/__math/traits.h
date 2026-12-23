@@ -21,6 +21,12 @@
 
 _LIBCPP_BEGIN_NAMESPACE_STD
 
+// With the UCRT, namespace __ucrt below has the integer overloads of some functions
+// since C++20. <cmath> uses it together with __math, so only one may have them.
+#if defined(_LIBCPP_MSVCRT) && _LIBCPP_STD_VER >= 20
+#  define _LIBCPP_MATH_HAS_UCRT_OVERLOADS
+#endif
+
 namespace __math {
 
 // signbit
@@ -28,6 +34,20 @@ namespace __math {
 // The universal C runtime (UCRT) in the WinSDK provides floating point overloads
 // for std::signbit(). By defining our overloads as templates, we can work around
 // this issue as templates are less preferred than non-template functions.
+#if defined(_LIBCPP_MSVCRT) && _LIBCPP_STD_VER >= 23
+// Since C++23 signbit() has to be constexpr. The overloads of the UCRT are not, so ours are preferred over them.
+[[nodiscard]] inline constexpr _LIBCPP_HIDE_FROM_ABI _LIBCPP_PREFERRED_OVERLOAD bool signbit(float __x) noexcept {
+  return __builtin_signbit(__x);
+}
+
+[[nodiscard]] inline constexpr _LIBCPP_HIDE_FROM_ABI _LIBCPP_PREFERRED_OVERLOAD bool signbit(double __x) noexcept {
+  return __builtin_signbit(__x);
+}
+
+[[nodiscard]] inline constexpr _LIBCPP_HIDE_FROM_ABI _LIBCPP_PREFERRED_OVERLOAD bool signbit(long double __x) noexcept {
+  return __builtin_signbit(__x);
+}
+#else
 template <class = void>
 [[__nodiscard__]] inline _LIBCPP_CONSTEXPR_SINCE_CXX23 _LIBCPP_HIDE_FROM_ABI bool signbit(float __x) _NOEXCEPT {
   return __builtin_signbit(__x);
@@ -42,6 +62,7 @@ template <class = void>
 [[__nodiscard__]] inline _LIBCPP_CONSTEXPR_SINCE_CXX23 _LIBCPP_HIDE_FROM_ABI bool signbit(long double __x) _NOEXCEPT {
   return __builtin_signbit(__x);
 }
+#endif
 
 template <class _A1, __enable_if_t<is_integral<_A1>::value, int> = 0>
 [[__nodiscard__]] inline _LIBCPP_CONSTEXPR_SINCE_CXX23 _LIBCPP_HIDE_FROM_ABI bool signbit(_A1 __x) _NOEXCEPT {
@@ -50,10 +71,12 @@ template <class _A1, __enable_if_t<is_integral<_A1>::value, int> = 0>
 
 // isfinite
 
+#ifndef _LIBCPP_MATH_HAS_UCRT_OVERLOADS
 template <class _A1, __enable_if_t<is_integral<_A1>::value, int> = 0>
 [[__nodiscard__]] _LIBCPP_CONSTEXPR_SINCE_CXX23 _LIBCPP_HIDE_FROM_ABI bool isfinite(_A1) _NOEXCEPT {
   return true;
 }
+#endif
 
 [[__nodiscard__]] inline _LIBCPP_CONSTEXPR_SINCE_CXX23 _LIBCPP_HIDE_FROM_ABI bool isfinite(float __x) _NOEXCEPT {
   return __builtin_isfinite(__x);
@@ -69,10 +92,12 @@ template <class _A1, __enable_if_t<is_integral<_A1>::value, int> = 0>
 
 // isinf
 
+#ifndef _LIBCPP_MATH_HAS_UCRT_OVERLOADS
 template <class _A1, __enable_if_t<is_integral<_A1>::value, int> = 0>
 [[__nodiscard__]] _LIBCPP_CONSTEXPR_SINCE_CXX23 _LIBCPP_HIDE_FROM_ABI bool isinf(_A1) _NOEXCEPT {
   return false;
 }
+#endif
 
 [[__nodiscard__]] inline _LIBCPP_CONSTEXPR_SINCE_CXX23 _LIBCPP_HIDE_FROM_ABI bool isinf(float __x) _NOEXCEPT {
   return __builtin_isinf(__x);
@@ -93,10 +118,12 @@ _LIBCPP_PREFERRED_OVERLOAD
 
 // isnan
 
+#ifndef _LIBCPP_MATH_HAS_UCRT_OVERLOADS
 template <class _A1, __enable_if_t<is_integral<_A1>::value, int> = 0>
 [[__nodiscard__]] _LIBCPP_CONSTEXPR_SINCE_CXX23 _LIBCPP_HIDE_FROM_ABI bool isnan(_A1) _NOEXCEPT {
   return false;
 }
+#endif
 
 [[__nodiscard__]] inline _LIBCPP_CONSTEXPR_SINCE_CXX23 _LIBCPP_HIDE_FROM_ABI bool isnan(float __x) _NOEXCEPT {
   return __builtin_isnan(__x);
@@ -117,10 +144,12 @@ _LIBCPP_PREFERRED_OVERLOAD
 
 // isnormal
 
+#ifndef _LIBCPP_MATH_HAS_UCRT_OVERLOADS
 template <class _A1, __enable_if_t<is_integral<_A1>::value, int> = 0>
 [[__nodiscard__]] _LIBCPP_CONSTEXPR_SINCE_CXX23 _LIBCPP_HIDE_FROM_ABI bool isnormal(_A1 __x) _NOEXCEPT {
   return __x != 0;
 }
+#endif
 
 [[__nodiscard__]] inline _LIBCPP_CONSTEXPR_SINCE_CXX23 _LIBCPP_HIDE_FROM_ABI bool isnormal(float __x) _NOEXCEPT {
   return __builtin_isnormal(__x);
@@ -188,7 +217,7 @@ template <class _A1, class _A2, __enable_if_t<is_arithmetic<_A1>::value && is_ar
 // TODO: Remove the workaround once UCRT fixes these functions. Note that this doesn't seem planned as of 2025-07 per
 // https://developercommunity.visualstudio.com/t/10294165.
 
-#if defined(_LIBCPP_MSVCRT) && _LIBCPP_STD_VER >= 20
+#ifdef _LIBCPP_MATH_HAS_UCRT_OVERLOADS
 namespace __ucrt {
 template <class _A1>
   requires is_integral_v<_A1>
@@ -259,6 +288,8 @@ template <class _A1, class _A2>
 #endif
 
 } // namespace __math
+
+#undef _LIBCPP_MATH_HAS_UCRT_OVERLOADS
 
 _LIBCPP_END_NAMESPACE_STD
 
