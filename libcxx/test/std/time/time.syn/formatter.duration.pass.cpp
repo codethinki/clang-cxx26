@@ -907,7 +907,7 @@ static void test_valid_fractional_values() {
   check(SV("1000000"), SV("{:%Q}"), 1'000'000s);
   check(SV("1"), SV("{:%Q}"), std::chrono::duration<float, std::milli>(1.));
   check(SV("1.123456789"), SV("{:.6%Q}"), std::chrono::duration<double, std::milli>(1.123456789));
-  check(SV("1.123456789"), SV("{:.9%Q}"), std::chrono::duration<long double, std::milli>(1.123456789));
+  check(SV("1.123456789"), SV("{:.9%Q}"), std::chrono::duration<long double, std::milli>(1.123456789L));
 
   // Use the global locale (fr_FR)
   check(SV("00,000000001"), SV("{:L%S}"), 1ns);
@@ -970,7 +970,7 @@ static void test_valid_fractional_values() {
   check(SV("1000000"), SV("{:L%Q}"), 1'000'000s); // The Standard mandates not localized.
   check(SV("1"), SV("{:L%Q}"), std::chrono::duration<float, std::milli>(1.));
   check(SV("1.123456789"), SV("{:.6L%Q}"), std::chrono::duration<double, std::milli>(1.123456789));
-  check(SV("1.123456789"), SV("{:.9L%Q}"), std::chrono::duration<long double, std::milli>(1.123456789));
+  check(SV("1.123456789"), SV("{:.9L%Q}"), std::chrono::duration<long double, std::milli>(1.123456789L));
 
   // Use supplied locale (ja_JP). This locale has a different alternate.
   check(loc, SV("00.000000001"), SV("{:L%S}"), 1ns);
@@ -1056,7 +1056,7 @@ static void test_valid_fractional_values() {
   check(loc, SV("1000000"), SV("{:L%Q}"), 1'000'000s); // The Standard mandates not localized.
   check(loc, SV("1"), SV("{:L%Q}"), std::chrono::duration<float, std::milli>(1.));
   check(loc, SV("1.123456789"), SV("{:.6L%Q}"), std::chrono::duration<double, std::milli>(1.123456789));
-  check(loc, SV("1.123456789"), SV("{:.9L%Q}"), std::chrono::duration<long double, std::milli>(1.123456789));
+  check(loc, SV("1.123456789"), SV("{:.9L%Q}"), std::chrono::duration<long double, std::milli>(1.123456789L));
 
   std::locale::global(std::locale::classic());
 }
