@@ -60,8 +60,17 @@ function(runtime_register_component name)
   set_property(GLOBAL APPEND PROPERTY SUB_COMPONENTS ${name})
 endfunction()
 
+# LLVMConfig.cmake sets the C runtime that LLVM was built with. It is not the one
+# for the runtimes: LLVM with rpmalloc uses the static one, and a c++.dll with
+# that has its own heap, stdout and current exception.
+set(runtimes_msvc_runtime_library "${CMAKE_MSVC_RUNTIME_LIBRARY}")
 find_package(LLVM PATHS "${LLVM_BINARY_DIR}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
 find_package(Clang PATHS "${LLVM_BINARY_DIR}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+if(runtimes_msvc_runtime_library)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "${runtimes_msvc_runtime_library}")
+else()
+  unset(CMAKE_MSVC_RUNTIME_LIBRARY)
+endif()
 
 set(LLVM_THIRD_PARTY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third-party")
 
