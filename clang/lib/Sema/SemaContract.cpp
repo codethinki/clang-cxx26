@@ -986,6 +986,79 @@ struct RebuildFunctionContracts
 
   RebuildFunctionContracts(Sema &S, bool Rebuild = false)
       : TreeTransform<RebuildFunctionContracts>(S), IsAlwaysRebuild(Rebuild) {}
+
+  /// Keep the closure type of a lambda. The rest of the predicate can depend on
+  /// it, for example through a specialization of a function template that was
+  /// deduced from the lambda, and this transformation substitutes no types.
+  /// The body refers to the captured entities through the closure, so only the
+  /// initializers of the captures have to name the new declarations.
+  ExprResult TransformLambdaExpr(LambdaExpr *E) {
+    CXXRecordDecl *Class = E->getLambdaClass();
+    // Nothing is resolved with a dependent closure type yet.
+    if (Class->isDependentContext())
+      return Inherited::TransformLambdaExpr(E);
+
+    SmallVector<Expr *, 4> CaptureInits;
+    for (auto [C, Field] : llvm::zip_equal(E->captures(), Class->fields())) {
+      ExprResult Init = RebuildCaptureInit(E, C, Field->getType());
+      if (Init.isInvalid())
+        return ExprError();
+      CaptureInits.push_back(Init.get());
+    }
+
+    return SemaRef.MaybeBindToTemporary(LambdaExpr::Create(
+        SemaRef.Context, Class, E->getIntroducerRange(), E->getCaptureDefault(),
+        E->getCaptureDefaultLoc(), E->hasExplicitParameters(),
+        E->hasExplicitResultType(), CaptureInits, E->getEndLoc(),
+        E->containsUnexpandedParameterPack()));
+  }
+
+private:
+  ExprResult RebuildCaptureInit(LambdaExpr *E, const LambdaCapture &C,
+                                QualType FieldType) {
+    if (C.capturesVLAType())
+      return ExprResult();
+
+    SourceLocation Loc = C.getLocation();
+    SourceLocation ImplicitLoc =
+        C.isImplicit() ? E->getCaptureDefaultLoc() : SourceLocation();
+
+    if (C.capturesThis())
+      return SemaRef.BuildCaptureInit(
+          sema::Capture(sema::Capture::ThisCapture, /*IsNested=*/false, Loc,
+                        FieldType, C.getCaptureKind() == LCK_StarThis,
+                        /*Invalid=*/false),
+          ImplicitLoc);
+
+    const bool ByRef = C.getCaptureKind() == LCK_ByRef;
+    if (E->isInitCapture(&C)) {
+      auto *VD = cast<VarDecl>(C.getCapturedVar());
+      ExprResult Init = TransformInitializer(
+          VD->getInit(), VD->getInitStyle() == VarDecl::CallInit);
+      if (Init.isInvalid())
+        return ExprError();
+      Expr *InitExpr = Init.get();
+      QualType Type = SemaRef.buildLambdaInitCaptureInitialization(
+          Loc, ByRef, /*EllipsisLoc=*/SourceLocation(),
+          /*NumExpansions=*/std::nullopt, VD->getIdentifier(),
+          VD->getInitStyle() != VarDecl::CInit, InitExpr);
+      if (Type.isNull())
+        return ExprError();
+      assert(SemaRef.Context.hasSameType(Type, FieldType) &&
+             "the capture has to keep its type");
+      return InitExpr;
+    }
+
+    auto *Var = cast_or_null<ValueDecl>(TransformDecl(Loc, C.getCapturedVar()));
+    if (!Var)
+      return ExprError();
+    return SemaRef.BuildCaptureInit(
+        sema::Capture(Var, /*Block=*/false, ByRef, /*IsNested=*/false, Loc,
+                      /*EllipsisLoc=*/SourceLocation(), FieldType,
+                      C.isCapturedAcrossContract(), C.getContractLoc(),
+                      /*Invalid=*/false),
+        ImplicitLoc);
+  }
 };
 
 } // namespace
@@ -1170,6 +1243,13 @@ DeclContext *Sema::getContextOfContractParameter(const ValueDecl *VD) const {
       return DC;
   }
   return nullptr;
+}
+
+bool Sema::isInPostconditionWithUndeducedResult() const {
+  return llvm::any_of(ContractScopeStack, [&](const ContractScopeRecord &CSR) {
+    return CSR.ResultName && CSR.ResultName->hasInventedPlaceholderType() &&
+           CSR.ContextAtPush->Encloses(CurContext);
+  });
 }
 
 bool Sema::isUsageAcrossContract(const ValueDecl *VD) {
