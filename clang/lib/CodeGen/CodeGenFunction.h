@@ -2201,6 +2201,7 @@ public:
   }
   void disableDebugInfo() { DisableDebugInfo = true; }
   void enableDebugInfo() { DisableDebugInfo = false; }
+  bool isDebugInfoDisabled() const { return DisableDebugInfo; }
 
   bool shouldUseFusedARCCalls() {
     return CGM.getCodeGenOpts().OptimizationLevel == 0;
