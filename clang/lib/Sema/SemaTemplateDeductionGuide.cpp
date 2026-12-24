@@ -311,11 +311,12 @@ buildDeductionGuide(Sema &SemaRef, TemplateDecl *OriginalTemplate,
   return GuideTemplate;
 }
 
-// Transform a given template type parameter `TTP`.
+// Transform a given template type parameter `TTP`. If `ConstraintFrom` is
+// given, the new parameter gets the type constraint of that one, not of `TTP`.
 TemplateTypeParmDecl *transformTemplateTypeParam(
     Sema &SemaRef, DeclContext *DC, TemplateTypeParmDecl *TTP,
     MultiLevelTemplateArgumentList &Args, unsigned NewDepth, unsigned NewIndex,
-    bool EvaluateConstraint) {
+    bool EvaluateConstraint, const TemplateTypeParmDecl *ConstraintFrom) {
   // TemplateTypeParmDecl's index cannot be changed after creation, so
   // substitute it directly.
   auto *NewTTP = TemplateTypeParmDecl::Create(
@@ -323,9 +324,15 @@ TemplateTypeParmDecl *transformTemplateTypeParam(
       NewIndex, TTP->getIdentifier(), TTP->wasDeclaredWithTypename(),
       TTP->isParameterPack(), TTP->hasTypeConstraint(),
       TTP->getNumExpansionParameters());
-  if (const auto *TC = TTP->getTypeConstraint())
+  if (ConstraintFrom) {
+    if (const auto *TC = ConstraintFrom->getTypeConstraint())
+      NewTTP->setTypeConstraint(TC->getConceptReference(),
+                                TC->getImmediatelyDeclaredConstraint(),
+                                TC->getArgPackSubstIndex());
+  } else if (const auto *TC = TTP->getTypeConstraint()) {
     SemaRef.SubstTypeConstraint(NewTTP, TC, Args,
                                 /*EvaluateConstraint=*/EvaluateConstraint);
+  }
   if (TTP->hasDefaultArgument()) {
     TemplateArgumentLoc InstantiatedDefaultArg;
     if (!SemaRef.SubstTemplateArgument(
@@ -356,11 +363,13 @@ NamedDecl *transformTemplateParameter(Sema &SemaRef, DeclContext *DC,
                                       NamedDecl *TemplateParam,
                                       MultiLevelTemplateArgumentList &Args,
                                       unsigned NewIndex, unsigned NewDepth,
-                                      bool EvaluateConstraint = true) {
+                                      bool EvaluateConstraint = true,
+                                      NamedDecl *ConstraintFrom = nullptr) {
   if (auto *TTP = dyn_cast<TemplateTypeParmDecl>(TemplateParam))
     return transformTemplateTypeParam(
         SemaRef, DC, TTP, Args, NewDepth, NewIndex,
-        /*EvaluateConstraint=*/EvaluateConstraint);
+        /*EvaluateConstraint=*/EvaluateConstraint,
+        cast_or_null<TemplateTypeParmDecl>(ConstraintFrom));
   if (auto *TTP = dyn_cast<TemplateTemplateParmDecl>(TemplateParam))
     return transformTemplateParam(SemaRef, DC, TTP, Args, NewIndex, NewDepth);
   if (auto *NTTP = dyn_cast<NonTypeTemplateParmDecl>(TemplateParam))
@@ -940,7 +949,8 @@ buildAssociatedConstraints(Sema &SemaRef, FunctionTemplateDecl *F,
     NamedDecl *NewParam = transformTemplateParameter(
         SemaRef, AliasTemplate->getDeclContext(), TP, Args,
         /*NewIndex=*/AdjustedAliasTemplateArgs.size(),
-        getDepthAndIndex(TP).first + AdjustDepth);
+        getDepthAndIndex(TP).first + AdjustDepth,
+        /*EvaluateConstraint=*/false);
 
     TemplateArgument NewTemplateArgument =
         Context.getInjectedTemplateArg(NewParam);
@@ -1070,7 +1080,8 @@ Expr *buildIsDeducibleConstraint(Sema &SemaRef,
       NamedDecl *NewParam = transformTemplateParameter(
           SemaRef, AliasTemplate->getDeclContext(), TP, Args,
           /*NewIndex=*/TransformedTemplateArgs.size(),
-          getDepthAndIndex(TP).first + AdjustDepth);
+          getDepthAndIndex(TP).first + AdjustDepth,
+          /*EvaluateConstraint=*/false);
 
       TemplateArgument NewTemplateArgument =
           Context.getInjectedTemplateArg(NewParam);
@@ -1253,6 +1264,49 @@ getTemplateArgumentsFromDeductionGuideReturnType(ASTContext &Context,
   llvm_unreachable("Unhandled deduction guide return type");
 }
 
+// Build the parameters of the deduction guides for a member alias template of a
+// class template specialization as they have to appear in constraints: these
+// are not instantiated until they are checked, which is done with the template
+// arguments of the enclosing classes, too. So the parameters have the depth
+// that they were declared with, and what refers to the enclosing classes stays.
+//
+//   template <class U> struct Outer {
+//     template <C<U> T> using Alias = Foo<T>;
+//   };
+//
+// The type constraint of T in the guides of Outer<int>::Alias is C<T, U>, with
+// U at depth 0 and T at depth 1.
+static SmallVector<NamedDecl *>
+buildUninstantiatedParameters(Sema &SemaRef,
+                              TypeAliasTemplateDecl *AliasTemplate,
+                              ArrayRef<unsigned> ParamIndices) {
+  SmallVector<NamedDecl *> Params;
+  auto *PrimaryTemplate = AliasTemplate->getInstantiatedFromMemberTemplate();
+  if (!PrimaryTemplate)
+    return Params;
+  unsigned OuterDepth = PrimaryTemplate->getTemplateDepth();
+
+  LocalInstantiationScope Scope(SemaRef);
+  SmallVector<TemplateArgument, 16> NewArgs(
+      AliasTemplate->getTemplateParameters()->size());
+  for (unsigned Index : ParamIndices) {
+    NamedDecl *Param = AliasTemplate->getTemplateParameters()->getParam(Index);
+    MultiLevelTemplateArgumentList Args;
+    Args.setKind(TemplateSubstitutionKind::Rewrite);
+    Args.addOuterTemplateArguments(NewArgs);
+    // Apart from its type constraint, the parameter is instantiated already.
+    if (auto *TTP = dyn_cast<TemplateTypeParmDecl>(Param);
+        TTP && TTP->hasTypeConstraint())
+      Args.addOuterRetainedLevels(OuterDepth);
+    Params.push_back(transformTemplateParameter(
+        SemaRef, AliasTemplate->getDeclContext(), Param, Args,
+        /*NewIndex=*/Params.size(),
+        getDepthAndIndex(Param).first + OuterDepth));
+    NewArgs[Index] = SemaRef.Context.getInjectedTemplateArg(Params.back());
+  }
+  return Params;
+}
+
 // Build deduction guides for a type alias template from the given underlying
 // deduction guide F.
 // If F is synthesized from a base class (as an inherited constructor), then the
@@ -1369,6 +1423,9 @@ FunctionTemplateDecl *BuildDeductionGuideForTypeAlias(
   // when rewriting. So clear the state)
   Sema::ArgPackSubstIndexRAII PackSubstReset(SemaRef, std::nullopt);
 
+  SmallVector<NamedDecl *> UninstantiatedParams = buildUninstantiatedParameters(
+      SemaRef, AliasTemplate, DeducedAliasTemplateParams);
+
   for (unsigned AliasTemplateParamIdx : DeducedAliasTemplateParams) {
     auto *TP =
         AliasTemplate->getTemplateParameters()->getParam(AliasTemplateParamIdx);
@@ -1379,7 +1436,11 @@ FunctionTemplateDecl *BuildDeductionGuideForTypeAlias(
     Args.addOuterTemplateArguments(TransformedDeducedAliasArgs);
     NamedDecl *NewParam = transformTemplateParameter(
         SemaRef, AliasTemplate->getDeclContext(), TP, Args,
-        /*NewIndex=*/FPrimeTemplateParams.size(), getDepthAndIndex(TP).first);
+        /*NewIndex=*/FPrimeTemplateParams.size(), getDepthAndIndex(TP).first,
+        /*EvaluateConstraint=*/true,
+        UninstantiatedParams.empty()
+            ? nullptr
+            : UninstantiatedParams[FPrimeTemplateParams.size()]);
     FPrimeTemplateParams.push_back(NewParam);
 
     TemplateArgument NewTemplateArgument =

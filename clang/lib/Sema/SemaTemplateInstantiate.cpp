@@ -3202,10 +3202,28 @@ bool Sema::SubstTypeConstraint(
                                InstArgs))
       return true;
   }
+
+  TemplateDecl *NamedConcept = TC->getNamedConcept();
+  NamedDecl *FoundDecl = TC->getConceptReference()->getFoundDecl();
+  if (auto *Param = dyn_cast<TemplateTemplateParmDecl>(NamedConcept);
+      Param && !Param->isParameterPack() &&
+      Param->getDepth() >= TemplateArgs.getNumRetainedOuterLevels() &&
+      Param->getDepth() < TemplateArgs.getNumLevels()) {
+    // The constraint names a concept template parameter (P2841R7). Without an
+    // argument for it, there is no constraint that could be checked.
+    if (!TemplateArgs.hasTemplateArgument(Param->getDepth(),
+                                          Param->getPosition()))
+      return false;
+    TemplateArgument Arg =
+        TemplateArgs(Param->getDepth(), Param->getPosition());
+    if (Arg.getKind() != TemplateArgument::Template)
+      return false;
+    NamedConcept = Arg.getAsTemplate().getAsTemplateDecl();
+    FoundDecl = NamedConcept;
+  }
   return AttachTypeConstraint(
-      TC->getNestedNameSpecifierLoc(), TC->getConceptNameInfo(),
-      TC->getNamedConcept(),
-      /*FoundDecl=*/TC->getConceptReference()->getFoundDecl(), &InstArgs, Inst,
+      TC->getNestedNameSpecifierLoc(), TC->getConceptNameInfo(), NamedConcept,
+      FoundDecl, &InstArgs, Inst,
       Inst->isParameterPack()
           ? cast<CXXFoldExpr>(TC->getImmediatelyDeclaredConstraint())
                 ->getEllipsisLoc()
