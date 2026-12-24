@@ -155,6 +155,12 @@ static_assert(dealias(^^int_alias) == ^^int);
 static_assert(dealias(^^int_alias_alias) == ^^int);
 static_assert(dealias(^^TAlias<int_alias_alias>) == ^^int);
 
+using restrict_alias = int* const __restrict;
+static_assert(dealias(^^restrict_alias) == ^^int* const __restrict);
+static_assert(dealias(^^restrict_alias) != ^^int* const);
+extern restrict_alias restrict_variable;
+static_assert(type_of(^^restrict_variable) == ^^int* const __restrict);
+
 static_assert(dealias(^^::) == ^^::);
 static_assert(dealias(^^dealiasing) == ^^dealiasing);
 static_assert(dealias(^^NSAlias) == ^^dealiasing);

@@ -1215,6 +1215,7 @@ static QualType desugarType(QualType QT, bool UnwrapAliases, bool DropCV,
                             bool DropRefs) {
   bool IsConst = QT.isConstQualified();
   bool IsVolatile = QT.isVolatileQualified();
+  bool IsRestrict = QT.isRestrictQualified();
 
   while (true) {
     QT = QualType(QT.getTypePtr(), 0);
@@ -1256,6 +1257,8 @@ static QualType desugarType(QualType QT, bool UnwrapAliases, bool DropCV,
       QT = QT.withConst();
     if (IsVolatile)
       QT = QT.withVolatile();
+    if (IsRestrict)
+      QT = QT.withRestrict();
   }
   return QT;
 }
