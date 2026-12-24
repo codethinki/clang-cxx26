@@ -455,6 +455,9 @@ inline FnInfoOpts &operator&=(FnInfoOpts &A, FnInfoOpts B) {
 
 struct DisableDebugLocationUpdates {
   CodeGenFunction &CGF;
+  /// Another object of this type is active already, so that one has to end the
+  /// suppression.
+  bool WasDisabled;
   DisableDebugLocationUpdates(CodeGenFunction &CGF);
   ~DisableDebugLocationUpdates();
   DisableDebugLocationUpdates(const DisableDebugLocationUpdates &) = delete;

@@ -34,7 +34,6 @@
 #include "clang/CodeGen/CGFunctionInfo.h"
 #include "clang/CodeGen/SwiftCallingConv.h"
 #include "llvm/ADT/STLExtras.h"
-#include "llvm/ADT/ScopeExit.h"
 #include "llvm/ADT/StringSwitch.h"
 #include "llvm/ADT/StringExtras.h"
 #include "llvm/Analysis/ValueTracking.h"
@@ -4295,11 +4294,9 @@ void CodeGenFunction::EmitPostconditions(const FunctionDecl *FD) {
   // through any binding constructed here -- see EmitFunctionEpilog's
   // HasPostconditionResultName guard, which keeps that alloca's store alive
   // for exactly this purpose (docs/CONTRACTS_HARDENING.md M3).
-  disableDebugInfo();
-  auto Reenabler = llvm::make_scope_exit([this]() { enableDebugInfo(); });
+  DisableDebugLocationUpdates DisableDebugLocations(*this);
   for (auto *CA : FD->postconditions())
     EmitStmt(CA);
-  enableDebugInfo();
 }
 
 void CodeGenFunction::EmitReturnValueCheck(llvm::Value *RV) {
@@ -6488,10 +6485,11 @@ RValue CodeGenFunction::EmitVAArg(VAArgExpr *VE, Address &VAListAddr,
 }
 
 DisableDebugLocationUpdates::DisableDebugLocationUpdates(CodeGenFunction &CGF)
-    : CGF(CGF) {
+    : CGF(CGF), WasDisabled(CGF.isDebugInfoDisabled()) {
   CGF.disableDebugInfo();
 }
 
 DisableDebugLocationUpdates::~DisableDebugLocationUpdates() {
-  CGF.enableDebugInfo();
+  if (!WasDisabled)
+    CGF.enableDebugInfo();
 }
