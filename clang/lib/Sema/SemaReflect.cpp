@@ -349,8 +349,18 @@ public:
                              TSK_ImplicitInstantiation,
                              /*Complain=*/false))
         return false;
+    } else if (auto *ED = dyn_cast<EnumDecl>(D);
+               ED && !ED->getDefinition() && !ED->isDependentContext()) {
+      // The class only declares a scoped member enumeration, see
+      // Sema::RequireCompleteEnumDecl.
+      EnumDecl *Pattern = ED->getInstantiatedFromMemberEnum();
+      if (Pattern && Pattern->getDefinition() &&
+          ED->getTemplateSpecializationKind() != TSK_ExplicitSpecialization)
+        return !S.InstantiateEnum(Range.getBegin(), ED, Pattern,
+                                  S.getTemplateInstantiationArgs(ED),
+                                  TSK_ImplicitInstantiation);
     } else if (auto *VTSD = dyn_cast<VarTemplateSpecializationDecl>(D);
-        VTSD && !VTSD->isCompleteDefinition()) {
+               VTSD && !VTSD->isCompleteDefinition()) {
       if (!validateConstraints(VTSD->getSpecializedTemplate(),
                                VTSD->getTemplateArgs().asArray()))
         return true;
