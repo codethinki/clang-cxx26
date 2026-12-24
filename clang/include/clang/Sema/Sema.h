@@ -7200,6 +7200,10 @@ public:
   /// does not belong to its function yet.
   DeclContext *getContextOfContractParameter(const ValueDecl *VD) const;
 
+  /// Whether we are transforming a postcondition that names a result whose type
+  /// has not been deduced yet.
+  bool isInPostconditionWithUndeducedResult() const;
+
   struct ContractScopeRecord {
     // The index of this entry within the ContractScopeStack.
     unsigned Index;
@@ -7223,6 +7227,8 @@ public:
     bool WasInContractContext = false;
     bool HadNoFunctionScope = false;
     unsigned FunctionScopeStartAtPush = 0;
+    /// The result name of a postcondition that is being transformed.
+    const ResultNameDecl *ResultName = nullptr;
     const DeclContext *getFunctionContext(bool AllowLambda = true) const;
 
   };

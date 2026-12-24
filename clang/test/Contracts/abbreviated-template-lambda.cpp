@@ -29,6 +29,11 @@ template <class T> constexpr bool mixed(T n, auto m)
 }
 static_assert(mixed(1, 1L));
 
+constexpr auto result(auto n) post(r: [&](auto x) { return x == r; }(1)) {
+  return n;
+}
+static_assert(result(1) == 1);
+
 struct S {
   constexpr bool member(auto n) pre([&](auto x) { return x == n; }(1));
 };

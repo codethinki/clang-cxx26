@@ -1181,16 +1181,22 @@ void Sema::ActOnLambdaExpressionAfterIntroducer(LambdaIntroducer &Intro,
       LambdaDependencyKind = CXXRecordDecl::LDK_AlwaysDependent;
   }
 
-  // The same holds in the contract of an abbreviated function template.
+  // The same holds in the contract of an abbreviated function template, and in
+  // a postcondition that names the result of a function with a deduced return
+  // type: the contract is rebuilt once the type is known.
   for (Scope *S = CurScope; S; S = S->getParent()) {
     if (!S->isContractAssertScope())
       continue;
+    auto HasUnknownType = [](Decl *D) {
+      if (auto *RND = dyn_cast<ResultNameDecl>(D))
+        return RND->hasInventedPlaceholderType();
+      auto *Param = dyn_cast<ParmVarDecl>(D);
+      return Param && Param->getType()->isDependentType();
+    };
     Scope *Prototype = S->getParent();
-    if (Prototype && Prototype->isFunctionPrototypeScope() &&
-        llvm::any_of(Prototype->decls(), [](Decl *D) {
-          auto *Param = dyn_cast<ParmVarDecl>(D);
-          return Param && Param->getType()->isDependentType();
-        }))
+    if (llvm::any_of(S->decls(), HasUnknownType) ||
+        (Prototype && Prototype->isFunctionPrototypeScope() &&
+         llvm::any_of(Prototype->decls(), HasUnknownType)))
       LambdaDependencyKind = CXXRecordDecl::LDK_AlwaysDependent;
   }
 

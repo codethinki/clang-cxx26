@@ -9695,6 +9695,8 @@ StmtResult TreeTransform<Derived>::TransformContractStmt(ContractStmt *S) {
     NewResultName = getDerived().TransformStmt(S->getResultNameDeclStmt());
     if (NewResultName.isInvalid())
       return StmtError();
+    getSema().ContractScopeStack.back().ResultName = cast<ResultNameDecl>(
+        cast<DeclStmt>(NewResultName.get())->getSingleDecl());
   }
 
   Expr *Cond = S->getCond();
@@ -16503,6 +16505,9 @@ TreeTransform<Derived>::TransformLambdaExpr(LambdaExpr *E) {
         cast<CXXRecordDecl>(DC->getParent())->isGenericLambda()) &&
       (DC->isFileContext() || !DC->getParent()->isDependentContext()))
     DependencyKind = CXXRecordDecl::LDK_NeverDependent;
+  // The contract is rebuilt once the return type is deduced.
+  if (getSema().isInPostconditionWithUndeducedResult())
+    DependencyKind = CXXRecordDecl::LDK_AlwaysDependent;
 
   CXXRecordDecl *OldClass = E->getLambdaClass();
   CXXRecordDecl *Class = getSema().createLambdaClosureType(
