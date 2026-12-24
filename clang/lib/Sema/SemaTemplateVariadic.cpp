@@ -403,14 +403,13 @@ class CollectUnexpandedParameterPacksVisitor
       return DynamicRecursiveASTVisitor::TraverseLambdaCapture(Lambda, C, Init);
     }
 
-    bool TraverseUnresolvedLookupExpr(UnresolvedLookupExpr *E) override {
-      if (E->getNumDecls() == 1) {
-        NamedDecl *ND = *E->decls_begin();
-        if (const auto *TTP = dyn_cast<TemplateTemplateParmDecl>(ND);
-            TTP && TTP->isParameterPack())
-          addUnexpanded(ND, E->getBeginLoc());
-      }
-      return DynamicRecursiveASTVisitor::TraverseUnresolvedLookupExpr(E);
+    /// Record occurrences of packs of variable template and concept template
+    /// parameters.
+    bool VisitDependentTemplateIdExpr(DependentTemplateIdExpr *E) override {
+      if (TemplateTemplateParmDecl *TTP = E->getParameter();
+          TTP->isParameterPack())
+        addUnexpanded(TTP, E->getNameLoc());
+      return true;
     }
 
     bool TraverseSubstBuiltinTemplatePackType(SubstBuiltinTemplatePackType *T,
