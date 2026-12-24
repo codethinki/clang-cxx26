@@ -666,8 +666,6 @@ enum : unsigned {
   __metafn_reflect_array_object,
 };
 
-consteval auto __workaround_expand_compiler_builtins(info __type) -> info;
-
 consteval auto __underlying_entity_of(info __r) -> info {
   return __metafunction(__detail::__metafn_underlying_entity_of, __r,
                         ^^__underlying_entity_of);
@@ -2409,24 +2407,21 @@ consteval auto is_nothrow_invocable_r_type(info __result, info __type,
 }
 
 consteval auto remove_const(info __type) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^remove_const_t, {__type})));
+  return __detail::__underlying_entity_of(substitute(^^remove_const_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
 consteval auto remove_volatile(info __type) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^remove_volatile_t, {__type})));
+  return __detail::__underlying_entity_of(substitute(^^remove_volatile_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
 consteval auto remove_cv(info __type) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^remove_cv_t, {__type})));
+  return __detail::__underlying_entity_of(substitute(^^remove_cv_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, ^^remove_cv);
   throw;
@@ -2454,26 +2449,21 @@ consteval auto add_cv(info __type) -> info try {
 }
 
 consteval auto remove_reference(info __type) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^remove_reference_t, {__type})));
+  return __detail::__underlying_entity_of(substitute(^^remove_reference_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
 consteval auto add_lvalue_reference(info __type) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^add_lvalue_reference_t,
-                                                {__type})));
+  return __detail::__underlying_entity_of(substitute(^^add_lvalue_reference_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
 consteval auto add_rvalue_reference(info __type) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^add_rvalue_reference_t,
-                                                {__type})));
+  return __detail::__underlying_entity_of(substitute(^^add_rvalue_reference_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
@@ -2482,8 +2472,7 @@ consteval auto add_rvalue_reference(info __type) -> info try {
 consteval auto make_signed(info __type) -> info try {
   if (!(is_integral_type(__type) || is_enum_type(__type)) || remove_cv(__detail::__underlying_entity_of(__type)) == ^^bool)
     throw __lib_exception(u8"make_signed requires an integral or enumeration type other than bool", ^^make_signed, source_location::current(__builtin_meta_call_origin()));
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^make_signed_t, {__type})));
+  return __detail::__underlying_entity_of(substitute(^^make_signed_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
@@ -2492,57 +2481,49 @@ consteval auto make_signed(info __type) -> info try {
 consteval auto make_unsigned(info __type) -> info try {
   if (!(is_integral_type(__type) || is_enum_type(__type)) || remove_cv(__detail::__underlying_entity_of(__type)) == ^^bool)
     throw __lib_exception(u8"make_unsigned requires an integral or enumeration type other than bool", ^^make_unsigned, source_location::current(__builtin_meta_call_origin()));
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^make_unsigned_t, {__type})));
+  return __detail::__underlying_entity_of(substitute(^^make_unsigned_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
 consteval auto remove_extent(info __type) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^remove_extent_t, {__type})));
+  return __detail::__underlying_entity_of(substitute(^^remove_extent_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
 consteval auto remove_all_extents(info __type) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^remove_all_extents_t,
-                                                {__type})));
+  return __detail::__underlying_entity_of(substitute(^^remove_all_extents_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
 consteval auto remove_pointer(info __type) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^remove_pointer_t, {__type})));
+  return __detail::__underlying_entity_of(substitute(^^remove_pointer_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
 consteval auto add_pointer(info __type) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^add_pointer_t, {__type})));
+  return __detail::__underlying_entity_of(substitute(^^add_pointer_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
 consteval auto remove_cvref(info __type) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^remove_cvref_t, {__type})));
+  return __detail::__underlying_entity_of(substitute(^^remove_cvref_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
 consteval auto decay(info __type) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^decay_t, {__type})));
+  return __detail::__underlying_entity_of(substitute(^^decay_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
@@ -2550,8 +2531,7 @@ consteval auto decay(info __type) -> info try {
 
 template <reflection_range _Rp = initializer_list<info>>
 consteval auto common_type(_Rp &&__args) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(meta::substitute(^^common_type_t, __args)));
+  return __detail::__underlying_entity_of(meta::substitute(^^common_type_t, __args));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
@@ -2566,8 +2546,7 @@ consteval auto common_reference(_Rp &&__args) -> info try {
 }
 
 consteval auto underlying_type(info __type) -> info try {
-  return __detail::__workaround_expand_compiler_builtins(
-      __detail::__underlying_entity_of(substitute(^^underlying_type_t, {__type})));
+  return __detail::__underlying_entity_of(substitute(^^underlying_type_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
@@ -2585,16 +2564,14 @@ consteval auto invoke_result(info __type, _Rp &&__args) -> info try {
 }
 
 consteval auto unwrap_reference(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^unwrap_reference_t,
-                                                   {__type}));
+  return __detail::__underlying_entity_of(substitute(^^unwrap_reference_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
 consteval auto unwrap_ref_decay(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^unwrap_ref_decay_t,
-                                                   {__type}));
+  return __detail::__underlying_entity_of(substitute(^^unwrap_ref_decay_t, {__type}));
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
@@ -2677,17 +2654,6 @@ consteval auto variant_alternative(size_t __index, info __type) -> info try {
   __set_exception_from(__e, current_function());
   throw;
 }
-
-
-namespace __detail {
-template <class _Tp> struct __wrap_workaround { using type _LIBCPP_NODEBUG = _Tp; };
-consteval auto __workaround_expand_compiler_builtins(info __type) -> info {
-  auto __r = substitute(^^__wrap_workaround, {__type});
-  __r = members_of(__r, access_context::unchecked())[0];
-  return __detail::__underlying_entity_of(__r);
-}
-
-}  // namespace __detail
 
 consteval auto is_vararg_function(info __r) -> bool {
   return __metafunction(__detail::__metafn_is_vararg_function, __r);
