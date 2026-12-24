@@ -105,6 +105,16 @@ struct __as_const_ref_view_type<ref_view<_Tp>> {
   using base_type = _Tp;
 };
 
+// ref_view<X> where const X is a constant_range
+template <class _Tp>
+concept __as_const_ref_view_of_constant_range =
+    requires { requires constant_range<const typename __as_const_ref_view_type<_Tp>::base_type>; };
+
+// An lvalue of a type U that isn't a view and where const U is a constant_range
+template <class _Tp>
+concept __as_const_lvalue_of_constant_range =
+    is_lvalue_reference_v<_Tp> && !view<remove_cvref_t<_Tp>> && constant_range<const remove_cvref_t<_Tp>>;
+
 template <class _Tp>
 struct __optional_reference {
   static constexpr bool value = false;
@@ -183,16 +193,17 @@ struct __as_const : range_adaptor_closure<__as_const> {
   }
 
   template <viewable_range _Range>
-    requires(!__optional_reference<remove_cvref_t<_Range>>::value) &&
-            (!(constant_range<views::all_t<_Range>>)) &&
-            (!__as_const_is_empty_view<remove_cvref_t<_Range>>) &&
-            (!(requires { typename __as_const_span_type<remove_cvref_t<_Range>>::type; })) &&
-            (!(requires { typename __as_const_ref_view_type<remove_cvref_t<_Range>>::type; } &&
-              constant_range<const typename __as_const_ref_view_type<remove_cvref_t<_Range>>::base_type>))
+    requires(!__optional_reference<remove_cvref_t<_Range>>::value && !constant_range<views::all_t<_Range>> &&
+             !__as_const_is_empty_view<remove_cvref_t<_Range>> &&
+             !requires { typename __as_const_span_type<remove_cvref_t<_Range>>::type; } &&
+             !__as_const_ref_view_of_constant_range<remove_cvref_t<_Range>> &&
+             !__as_const_lvalue_of_constant_range<_Range>)
   _LIBCPP_HIDE_FROM_ABI constexpr auto operator()(_Range&& __range) const
       noexcept(noexcept(as_const_view(std::forward<_Range>(__range))))
-      requires requires { as_const_view(std::forward<_Range>(__range)); }
-  { return as_const_view(std::forward<_Range>(__range)); }
+    requires requires { as_const_view(std::forward<_Range>(__range)); }
+  {
+    return as_const_view(std::forward<_Range>(__range));
+  }
 };
 inline constexpr __as_const as_const{};
 } // namespace views
