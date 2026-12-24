@@ -6278,10 +6278,8 @@ void Sema::InstantiateFunctionDefinition(SourceLocation PointOfInstantiation,
       return Context.isUnevaluated() || Context.isImmediateFunctionContext();
     });
   }();
-  if (!ShouldSkipCG) {
-    DeclGroupRef DG(Function);
-    Consumer.HandleTopLevelDecl(DG);
-  }
+  if (!ShouldSkipCG)
+    HandleInstantiatedDefinition(Function);
 
   // This class may have local implicit instantiations that need to be
   // instantiation within this scope.
@@ -6723,16 +6721,13 @@ void Sema::InstantiateVariableDefinition(SourceLocation PointOfInstantiation,
 
   // Make sure to pass the instantiated variable to the consumer at the end.
   struct PassToConsumerRAII {
-    ASTConsumer &Consumer;
+    Sema &S;
     VarDecl *Var;
 
-    PassToConsumerRAII(ASTConsumer &Consumer, VarDecl *Var)
-      : Consumer(Consumer), Var(Var) { }
+    PassToConsumerRAII(Sema &S, VarDecl *Var) : S(S), Var(Var) {}
 
-    ~PassToConsumerRAII() {
-      Consumer.HandleCXXStaticMemberVarInstantiation(Var);
-    }
-  } PassToConsumerRAII(Consumer, Var);
+    ~PassToConsumerRAII() { S.HandleInstantiatedDefinition(Var); }
+  } PassToConsumerRAII(*this, Var);
 
   // If we already have a definition, we're done.
   if (VarDecl *Def = Var->getDefinition()) {
@@ -7551,6 +7546,26 @@ NamedDecl *Sema::FindInstantiatedDecl(SourceLocation Loc, NamedDecl *D,
   return D;
 }
 
+/// Whether we are in the declarator of the lambda of this function scope. The
+/// call operator gets its type at the end of the declarator.
+static bool isInLambdaDeclarator(const sema::FunctionScopeInfo *FSI) {
+  const auto *LSI = dyn_cast<sema::LambdaScopeInfo>(FSI);
+  return LSI && LSI->CallOperator && LSI->CallOperator->getType().isNull();
+}
+
+void Sema::HandleInstantiatedDefinition(ValueDecl *D) {
+  if (llvm::any_of(FunctionScopes, isInLambdaDeclarator)) {
+    InstantiationsInLambdaDeclarator.push_back(D);
+    for (const FunctionScopeInfo *FSI : FunctionScopes)
+      if (isInLambdaDeclarator(FSI))
+        LambdasAroundInstantiations.insert(
+            cast<LambdaScopeInfo>(FSI)->CallOperator);
+  } else if (auto *Var = dyn_cast<VarDecl>(D))
+    Consumer.HandleCXXStaticMemberVarInstantiation(Var);
+  else
+    Consumer.HandleTopLevelDecl(DeclGroupRef(D));
+}
+
 void Sema::PerformPendingInstantiations(bool LocalOnly, bool AtEndOfTU) {
   std::deque<PendingImplicitInstantiation> DelayedImplicitInstantiations;
   while (!PendingLocalImplicitInstantiations.empty() ||
@@ -7641,6 +7656,22 @@ void Sema::PerformPendingInstantiations(bool LocalOnly, bool AtEndOfTU) {
 
   if (!DelayedImplicitInstantiations.empty())
     PendingInstantiations.swap(DelayedImplicitInstantiations);
+
+  if (LocalOnly || llvm::any_of(FunctionScopes, isInLambdaDeclarator))
+    return;
+  // The declarator of a lambda is incomplete after a substitution failure. Its
+  // closure types are not used then, but have to be mangled nevertheless.
+  for (CXXMethodDecl *CallOperator : LambdasAroundInstantiations.takeVector()) {
+    if (!CallOperator->getType().isNull())
+      continue;
+    TypeSourceInfo *TSI = Context.getTrivialTypeSourceInfo(
+        Context.getFunctionType(Context.VoidTy, {}, {}));
+    CallOperator->setType(TSI->getType());
+    CallOperator->setTypeSourceInfo(TSI);
+    CallOperator->getParent()->setLambdaTypeInfo(TSI);
+  }
+  for (ValueDecl *D : std::exchange(InstantiationsInLambdaDeclarator, {}))
+    HandleInstantiatedDefinition(D);
 }
 
 void Sema::PerformDependentDiagnostics(const DeclContext *Pattern,

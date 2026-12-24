@@ -14414,6 +14414,18 @@ public:
   /// types, static variables, enumerators, etc.
   std::deque<PendingImplicitInstantiation> PendingLocalImplicitInstantiations;
 
+  /// Functions and variables that were instantiated in the declarator of a
+  /// lambda. Their names can contain closure types of that declarator, which
+  /// cannot be mangled before the type of the enclosing lambda is known.
+  SmallVector<ValueDecl *, 0> InstantiationsInLambdaDeclarator;
+
+  /// The call operators of the lambdas around these instantiations.
+  llvm::SmallSetVector<CXXMethodDecl *, 4> LambdasAroundInstantiations;
+
+  /// Pass an instantiated function or variable to the consumer, or remember it
+  /// if we are in the declarator of a lambda.
+  void HandleInstantiatedDefinition(ValueDecl *D);
+
   class LocalEagerInstantiationScope {
   public:
     LocalEagerInstantiationScope(Sema &S, bool AtEndOfTU)
