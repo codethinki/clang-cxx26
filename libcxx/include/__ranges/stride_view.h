@@ -10,12 +10,14 @@
 #ifndef _LIBCPP___RANGES_STRIDE_VIEW_H
 #define _LIBCPP___RANGES_STRIDE_VIEW_H
 
+#include <__assert>
 #include <__concepts/constructible.h>
 #include <__concepts/convertible_to.h>
 #include <__concepts/copyable.h>
 #include <__concepts/equality_comparable.h>
 #include <__config>
 #include <__functional/bind_back.h>
+#include <__iterator/advance.h>
 #include <__iterator/concepts.h>
 #include <__iterator/default_sentinel.h>
 #include <__iterator/distance.h>
@@ -180,15 +182,21 @@ class stride_view<_View>::__iterator : public __stride_view_iterator_category<__
   using _Parent _LIBCPP_NODEBUG = __maybe_const<_Const, stride_view>;
   using _Base _LIBCPP_NODEBUG   = __maybe_const<_Const, _View>;
 
-  _Parent* __parent_                    = nullptr;
-  iterator_t<_Base> __current_          = iterator_t<_Base>();
-  range_difference_t<_Base> __stride_   = 0;
-  range_difference_t<_Base> __missing_  = 0;
+  // The iterator doesn't refer to the view, it has to stay valid without it: stride_view can be a borrowed_range.
+  iterator_t<_Base> __current_         = iterator_t<_Base>();
+  sentinel_t<_Base> __end_             = sentinel_t<_Base>();
+  range_difference_t<_Base> __stride_  = 0;
+  range_difference_t<_Base> __missing_ = 0;
 
   friend class stride_view<_View>;
 
   template <bool _OtherConst>
   friend class stride_view<_View>::__iterator;
+
+  _LIBCPP_HIDE_FROM_ABI static constexpr range_difference_t<_Base>
+  __div_ceil(range_difference_t<_Base> __num, range_difference_t<_Base> __denom) {
+    return __num / __denom + (__num % __denom != 0);
+  }
 
 public:
   using difference_type = range_difference_t<_Base>;
@@ -205,14 +213,19 @@ public:
     requires default_initializable<iterator_t<_Base>>
   = default;
 
-  _LIBCPP_HIDE_FROM_ABI constexpr __iterator(_Parent* __parent, iterator_t<_Base> __current,
-                                             range_difference_t<_Base> __missing)
-      : __parent_(__parent), __current_(std::move(__current)), __stride_(__parent->__stride_), __missing_(__missing) {
-  }
+  _LIBCPP_HIDE_FROM_ABI constexpr __iterator(
+      _Parent* __parent, iterator_t<_Base> __current, range_difference_t<_Base> __missing)
+      : __current_(std::move(__current)),
+        __end_(ranges::end(__parent->__base_)),
+        __stride_(__parent->__stride_),
+        __missing_(__missing) {}
 
   _LIBCPP_HIDE_FROM_ABI constexpr __iterator(__iterator<!_Const> __i)
-    requires _Const && convertible_to<iterator_t<_View>, iterator_t<_Base>>
-      : __parent_(__i.__parent_), __current_(std::move(__i.__current_)), __stride_(__i.__stride_),
+    requires _Const && convertible_to<iterator_t<_View>, iterator_t<_Base>> &&
+                 convertible_to<sentinel_t<_View>, sentinel_t<_Base>>
+      : __current_(std::move(__i.__current_)),
+        __end_(std::move(__i.__end_)),
+        __stride_(__i.__stride_),
         __missing_(__i.__missing_) {}
 
   [[nodiscard]] _LIBCPP_HIDE_FROM_ABI constexpr const iterator_t<_Base>& base() const& noexcept { return __current_; }
@@ -221,7 +234,7 @@ public:
   [[nodiscard]] _LIBCPP_HIDE_FROM_ABI constexpr decltype(auto) operator*() const { return *__current_; }
 
   _LIBCPP_HIDE_FROM_ABI constexpr __iterator& operator++() {
-    __missing_ = ranges::advance(__current_, __stride_, ranges::end(__parent_->__base_));
+    __missing_ = ranges::advance(__current_, __stride_, __end_);
     return *this;
   }
 
@@ -255,9 +268,9 @@ public:
     requires random_access_range<_Base>
   {
     if (__n > 0) {
-      _LIBCPP_ASSERT_UNCATEGORIZED(ranges::distance(__current_, ranges::end(__parent_->__base_)) > __stride_ * (__n - 1),
+      _LIBCPP_ASSERT_UNCATEGORIZED(ranges::distance(__current_, __end_) > __stride_ * (__n - 1),
                                    "Advancing past the end of stride_view's underlying range is undefined behavior");
-      __missing_ = ranges::advance(__current_, __stride_ * __n, ranges::end(__parent_->__base_));
+      __missing_ = ranges::advance(__current_, __stride_ * __n, __end_);
     } else if (__n < 0) {
       ranges::advance(__current_, __stride_ * __n + __missing_);
       __missing_ = 0;
@@ -284,7 +297,7 @@ public:
   }
 
   [[nodiscard]] _LIBCPP_HIDE_FROM_ABI friend constexpr bool operator==(const __iterator& __x, default_sentinel_t) {
-    return __x.__current_ == ranges::end(__x.__parent_->__base_);
+    return __x.__current_ == __x.__end_;
   }
 
   [[nodiscard]] _LIBCPP_HIDE_FROM_ABI friend constexpr bool operator<(const __iterator& __x, const __iterator& __y)
@@ -345,16 +358,20 @@ public:
                                                                                   const __iterator& __y)
     requires sized_sentinel_for<iterator_t<_Base>, iterator_t<_Base>>
   {
-    auto __n = static_cast<difference_type>(__x.__stride_);
-    return (__x.__current_ - __y.__current_ + __x.__missing_ - __y.__missing_) / __n;
+    const difference_type __n = __x.__current_ - __y.__current_;
+    if constexpr (forward_range<_Base>)
+      return (__n + __x.__missing_ - __y.__missing_) / __x.__stride_;
+    else if (__n < 0)
+      return -__div_ceil(-__n, __x.__stride_);
+    else
+      return __div_ceil(__n, __x.__stride_);
   }
 
   [[nodiscard]] _LIBCPP_HIDE_FROM_ABI friend constexpr difference_type
   operator-(default_sentinel_t, const __iterator& __x)
     requires sized_sentinel_for<sentinel_t<_Base>, iterator_t<_Base>>
   {
-    auto __dist = ranges::end(__x.__parent_->__base_) - __x.__current_;
-    return (__dist + __x.__missing_ + __x.__stride_ - 1) / __x.__stride_;
+    return __div_ceil(__x.__end_ - __x.__current_, __x.__stride_);
   }
 
   [[nodiscard]] _LIBCPP_HIDE_FROM_ABI friend constexpr difference_type
