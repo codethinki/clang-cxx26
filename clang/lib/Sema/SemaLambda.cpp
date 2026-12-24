@@ -211,14 +211,14 @@ UnsignedOrNone clang::getStackIndexOfNearestEnclosingCaptureCapableLambda(
     return NoLambdaIsCaptureCapable;
 
   const unsigned IndexOfCaptureReadyLambda = *OptionalStackIndex;
-  assert(((IndexOfCaptureReadyLambda != (FunctionScopes.size() - 1)) ||
-          S.getCurGenericLambda() ||
-          isInExpansionStmt(S.CurContext)) &&
-         "The capture ready lambda for a potential capture can only be the "
-         "current lambda if it is a generic lambda or inside an expansion statement");
-
   const sema::LambdaScopeInfo *const CaptureReadyLambdaLSI =
       cast<sema::LambdaScopeInfo>(FunctionScopes[IndexOfCaptureReadyLambda]);
+  assert(((IndexOfCaptureReadyLambda != (FunctionScopes.size() - 1)) ||
+          S.getCurGenericLambda() || isInExpansionStmt(S.CurContext) ||
+          CaptureReadyLambdaLSI->Lambda->isDependentLambda()) &&
+         "The capture ready lambda for a potential capture can only be the "
+         "current lambda if it is a dependent lambda or inside an expansion "
+         "statement");
 
   // If VarToCapture is null, we are attempting to capture 'this'
   const bool IsCapturingThis = !VarToCapture;
@@ -1177,6 +1177,19 @@ void Sema::ActOnLambdaExpressionAfterIntroducer(LambdaIntroducer &Intro,
         llvm::any_of(LookupScope->decls(), [](Decl *D) {
           return isa<ParmVarDecl>(D) &&
                  cast<ParmVarDecl>(D)->getType()->isTemplateTypeParmType();
+        }))
+      LambdaDependencyKind = CXXRecordDecl::LDK_AlwaysDependent;
+  }
+
+  // The same holds in the contract of an abbreviated function template.
+  for (Scope *S = CurScope; S; S = S->getParent()) {
+    if (!S->isContractAssertScope())
+      continue;
+    Scope *Prototype = S->getParent();
+    if (Prototype && Prototype->isFunctionPrototypeScope() &&
+        llvm::any_of(Prototype->decls(), [](Decl *D) {
+          auto *Param = dyn_cast<ParmVarDecl>(D);
+          return Param && Param->getType()->isDependentType();
         }))
       LambdaDependencyKind = CXXRecordDecl::LDK_AlwaysDependent;
   }
