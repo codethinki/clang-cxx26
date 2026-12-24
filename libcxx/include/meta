@@ -447,6 +447,10 @@ using info = decltype(^^int);
 consteval auto is_function(info) -> bool;
 consteval auto is_namespace(info) -> bool;
 consteval auto is_class_type(info) -> bool;
+consteval auto is_abstract_type(info) -> bool;
+consteval auto is_enum_type(info) -> bool;
+consteval auto is_function_type(info) -> bool;
+consteval auto is_reference_type(info) -> bool;
 consteval auto parent_of(info) -> info;
 
 _LIBCPP_DIAGNOSTIC_PUSH
@@ -664,6 +668,99 @@ enum : unsigned {
   // P3491R3 string-literal helper
   __metafn_is_string_literal,
   __metafn_reflect_array_object,
+
+  // [meta.reflection.traits]
+  __metafn_is_void_type,
+  __metafn_is_null_pointer_type,
+  __metafn_is_integral_type,
+  __metafn_is_floating_point_type,
+  __metafn_is_array_type,
+  __metafn_is_pointer_type,
+  __metafn_is_lvalue_reference_type,
+  __metafn_is_rvalue_reference_type,
+  __metafn_is_member_object_pointer_type,
+  __metafn_is_member_function_pointer_type,
+  __metafn_is_enum_type,
+  __metafn_is_union_type,
+  __metafn_is_class_type,
+  __metafn_is_function_type,
+  __metafn_is_reference_type,
+  __metafn_is_arithmetic_type,
+  __metafn_is_fundamental_type,
+  __metafn_is_object_type,
+  __metafn_is_scalar_type,
+  __metafn_is_compound_type,
+  __metafn_is_member_pointer_type,
+  __metafn_is_const_type,
+  __metafn_is_volatile_type,
+  __metafn_is_trivially_copyable_type,
+  __metafn_is_standard_layout_type,
+  __metafn_is_empty_type,
+  __metafn_is_polymorphic_type,
+  __metafn_is_abstract_type,
+  __metafn_is_final_type,
+  __metafn_is_aggregate_type,
+  __metafn_is_implicit_lifetime_type,
+  __metafn_is_signed_type,
+  __metafn_is_unsigned_type,
+  __metafn_is_bounded_array_type,
+  __metafn_is_unbounded_array_type,
+  __metafn_is_scoped_enum_type,
+  __metafn_is_destructible_type,
+  __metafn_is_trivially_destructible_type,
+  __metafn_is_nothrow_destructible_type,
+  __metafn_has_virtual_destructor,
+  __metafn_has_unique_object_representations,
+  __metafn_is_default_constructible_type,
+  __metafn_is_copy_constructible_type,
+  __metafn_is_move_constructible_type,
+  __metafn_is_copy_assignable_type,
+  __metafn_is_move_assignable_type,
+  __metafn_is_trivially_default_constructible_type,
+  __metafn_is_trivially_copy_constructible_type,
+  __metafn_is_trivially_move_constructible_type,
+  __metafn_is_trivially_copy_assignable_type,
+  __metafn_is_trivially_move_assignable_type,
+  __metafn_is_nothrow_default_constructible_type,
+  __metafn_is_nothrow_copy_constructible_type,
+  __metafn_is_nothrow_move_constructible_type,
+  __metafn_is_nothrow_copy_assignable_type,
+  __metafn_is_nothrow_move_assignable_type,
+  __metafn_rank,
+  __metafn_extent,
+  __metafn_is_assignable_type,
+  __metafn_is_trivially_assignable_type,
+  __metafn_is_nothrow_assignable_type,
+  __metafn_reference_constructs_from_temporary,
+  __metafn_reference_converts_from_temporary,
+  __metafn_is_same_type,
+  __metafn_is_base_of_type,
+  __metafn_is_virtual_base_of_type,
+  __metafn_is_convertible_type,
+  __metafn_is_nothrow_convertible_type,
+  __metafn_is_layout_compatible_type,
+  __metafn_is_pointer_interconvertible_base_of_type,
+  __metafn_is_constructible_type,
+  __metafn_is_trivially_constructible_type,
+  __metafn_is_nothrow_constructible_type,
+  __metafn_add_const,
+  __metafn_add_volatile,
+  __metafn_add_cv,
+  __metafn_remove_const,
+  __metafn_remove_volatile,
+  __metafn_remove_cv,
+  __metafn_remove_reference,
+  __metafn_add_lvalue_reference,
+  __metafn_add_rvalue_reference,
+  __metafn_make_signed,
+  __metafn_make_unsigned,
+  __metafn_remove_extent,
+  __metafn_remove_all_extents,
+  __metafn_remove_pointer,
+  __metafn_add_pointer,
+  __metafn_remove_cvref,
+  __metafn_decay,
+  __metafn_underlying_type,
 };
 
 consteval auto __underlying_entity_of(info __r) -> info {
@@ -1093,11 +1190,8 @@ consteval auto extract(info __r) -> _Ty {
   return __metafunction(__detail::__metafn_extract, ^^_Ty, __r, current_function());
 }
 
-consteval auto is_class_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_class_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, ^^is_class_type);
-  throw;
+consteval auto is_class_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_class_type, __r, ^^is_class_type);
 }
 
 consteval auto __is_closure_type(info __r) -> bool {
@@ -1308,7 +1402,7 @@ consteval auto is_enumerable_type(info __r) -> bool {
 
 consteval auto enumerators_of(info __r) -> vector<info> try {
   if (!__metafunction(__detail::__metafn_is_type, __r) ||
-      !extract<bool>(substitute(^^is_enum_v, {__r})) || !is_enumerable_type(__r))
+      !is_enum_type(__r) || !is_enumerable_type(__r))
     throw __lib_exception(u8"enumerators_of requires an enumerable enumeration type", ^^enumerators_of, source_location::current(__builtin_meta_call_origin()));
 
   using iterator =
@@ -1721,7 +1815,7 @@ consteval auto offset_of(info __r) -> member_offset try {
   if (!is_nonstatic_data_member(__r) && !is_base(__r))
     throw __lib_exception(u8"offset_of requires a non-static data member or direct base", ^^offset_of, source_location::current(__builtin_meta_call_origin()));
   if (is_base(__r) && is_virtual(__r) &&
-      extract<bool>(substitute(^^is_abstract_v, {parent_of(__r)})))
+      is_abstract_type(parent_of(__r)))
     throw __lib_exception(
         u8"virtual base of an abstract class", ^^offset_of, source_location::current(__builtin_meta_call_origin()));
   return member_offset {
@@ -1738,7 +1832,7 @@ consteval auto __is_size_operand(info __r, bool __allow_bit_field) -> bool {
     // sizeof is ill-formed for a function type, and the draft's Returns is
     // sizeof(T): reject it instead of returning a bogus value.
     return is_complete_type(__r) &&
-           !extract<bool>(substitute(^^is_function_v, {__r}));
+           !is_function_type(__r);
   if (is_data_member_spec(__r))
     return __allow_bit_field || !is_bit_field(__r);
   if (is_object(__r) || is_value(__r) || is_base(__r))
@@ -1746,7 +1840,7 @@ consteval auto __is_size_operand(info __r, bool __allow_bit_field) -> bool {
   if (is_bit_field(__r))
     return __allow_bit_field;
   if (is_variable(__r))
-    return !extract<bool>(substitute(^^is_reference_v, {type_of(__r)}));
+    return !is_reference_type(type_of(__r));
   return is_nonstatic_data_member(__r) &&
          (__allow_bit_field || !is_bit_field(__r));
 }
@@ -1768,7 +1862,7 @@ consteval auto bit_size_of(info __r) -> size_t {
 consteval auto alignment_of(info __r) -> size_t try {
   if (is_type(__r)) {
     if (!is_complete_type(__r) ||
-        extract<bool>(substitute(^^is_function_v, {__r})))
+        is_function_type(__r))
       throw __lib_exception(u8"alignment_of requires a complete type, object, non-reference variable, non-bit-field member or direct base", ^^alignment_of, source_location::current(__builtin_meta_call_origin()));
   } else if (is_data_member_spec(__r)) {
     if (is_bit_field(__r))
@@ -1776,7 +1870,7 @@ consteval auto alignment_of(info __r) -> size_t try {
   } else if (is_object(__r) || is_base(__r)) {
     // valid
   } else if (is_variable(__r)) {
-    if (extract<bool>(substitute(^^is_reference_v, {type_of(__r)})))
+    if (is_reference_type(type_of(__r)))
       throw __lib_exception(u8"alignment_of requires a complete type, object, non-reference variable, non-bit-field member or direct base", ^^alignment_of, source_location::current(__builtin_meta_call_origin()));
   } else if (!is_nonstatic_data_member(__r) || is_bit_field(__r)) {
     throw __lib_exception(u8"alignment_of requires a complete type, object, non-reference variable, non-bit-field member or direct base", ^^alignment_of, source_location::current(__builtin_meta_call_origin()));
@@ -1789,95 +1883,56 @@ consteval auto alignment_of(info __r) -> size_t try {
 
 // Type trait wrappers
 
-consteval auto is_void_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_void_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_void_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_void_type, __r, ^^is_void_type);
 }
 
-consteval auto is_null_pointer_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_null_pointer_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_null_pointer_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_null_pointer_type, __r, ^^is_null_pointer_type);
 }
 
-consteval auto is_integral_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_integral_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_integral_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_integral_type, __r, ^^is_integral_type);
 }
 
-consteval auto is_floating_point_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_floating_point_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_floating_point_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_floating_point_type, __r, ^^is_floating_point_type);
 }
 
-consteval auto is_array_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_array_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_array_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_array_type, __r, ^^is_array_type);
 }
 
-consteval auto is_pointer_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_pointer_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_pointer_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_pointer_type, __r, ^^is_pointer_type);
 }
 
-consteval auto is_lvalue_reference_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_lvalue_reference_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_lvalue_reference_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_lvalue_reference_type, __r, ^^is_lvalue_reference_type);
 }
 
-consteval auto is_rvalue_reference_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_rvalue_reference_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_rvalue_reference_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_rvalue_reference_type, __r, ^^is_rvalue_reference_type);
 }
 
-consteval auto is_member_object_pointer_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_member_object_pointer_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_member_object_pointer_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_member_object_pointer_type, __r, ^^is_member_object_pointer_type);
 }
 
-consteval auto is_member_function_pointer_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_member_function_pointer_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_member_function_pointer_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_member_function_pointer_type, __r, ^^is_member_function_pointer_type);
 }
 
-consteval auto is_enum_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_enum_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_enum_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_enum_type, __r, ^^is_enum_type);
 }
 
-consteval auto is_union_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_union_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_union_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_union_type, __r, ^^is_union_type);
 }
 
-consteval auto is_function_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_function_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_function_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_function_type, __r, ^^is_function_type);
 }
 
 consteval auto remove_cv(info) -> info;
@@ -1888,204 +1943,121 @@ consteval auto is_reflection_type(info __r) -> bool {
   return __detail::__underlying_entity_of(remove_cv(__r)) == __detail::__underlying_entity_of(^^info);
 }
 
-consteval auto is_reference_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_reference_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_reference_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_reference_type, __r, ^^is_reference_type);
 }
 
-consteval auto is_arithmetic_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_arithmetic_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_arithmetic_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_arithmetic_type, __r, ^^is_arithmetic_type);
 }
 
-consteval auto is_fundamental_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_fundamental_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_fundamental_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_fundamental_type, __r, ^^is_fundamental_type);
 }
 
-consteval auto is_object_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_object_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_object_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_object_type, __r, ^^is_object_type);
 }
 
-consteval auto is_scalar_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_scalar_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_scalar_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_scalar_type, __r, ^^is_scalar_type);
 }
 
-consteval auto is_compound_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_compound_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_compound_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_compound_type, __r, ^^is_compound_type);
 }
 
-consteval auto is_member_pointer_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_member_pointer_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_member_pointer_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_member_pointer_type, __r, ^^is_member_pointer_type);
 }
 
-consteval auto is_const_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_const_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_const_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_const_type, __r, ^^is_const_type);
 }
 
-consteval auto is_volatile_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_volatile_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_volatile_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_volatile_type, __r, ^^is_volatile_type);
 }
 
-consteval auto is_trivially_copyable_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_trivially_copyable_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_trivially_copyable_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_trivially_copyable_type, __r, ^^is_trivially_copyable_type);
 }
 
-consteval auto is_standard_layout_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_standard_layout_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_standard_layout_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_standard_layout_type, __r, ^^is_standard_layout_type);
 }
 
-consteval auto is_empty_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_empty_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_empty_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_empty_type, __r, ^^is_empty_type);
 }
 
-consteval auto is_polymorphic_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_polymorphic_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_polymorphic_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_polymorphic_type, __r, ^^is_polymorphic_type);
 }
 
-consteval auto is_abstract_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_abstract_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_abstract_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_abstract_type, __r, ^^is_abstract_type);
 }
 
-consteval auto is_final_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_final_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_final_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_final_type, __r, ^^is_final_type);
 }
 
-consteval auto is_aggregate_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_aggregate_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_aggregate_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_aggregate_type, __r, ^^is_aggregate_type);
 }
 
-consteval auto is_signed_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_signed_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_signed_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_signed_type, __r, ^^is_signed_type);
 }
 
-consteval auto is_unsigned_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_unsigned_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_unsigned_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_unsigned_type, __r, ^^is_unsigned_type);
 }
 
-consteval auto is_bounded_array_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_bounded_array_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_bounded_array_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_bounded_array_type, __r, ^^is_bounded_array_type);
 }
 
-consteval auto is_unbounded_array_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_unbounded_array_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_unbounded_array_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_unbounded_array_type, __r, ^^is_unbounded_array_type);
 }
 
-consteval auto is_scoped_enum_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_scoped_enum_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_scoped_enum_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_scoped_enum_type, __r, ^^is_scoped_enum_type);
 }
 
 template <reflection_range _Rp = initializer_list<info>>
 consteval auto is_constructible_type(info __type, _Rp &&__type_args) try {
   vector<info> __args(from_range, __type_args);
-  __args.insert(__args.begin(), __type);
-
-  return meta::extract<bool>(meta::substitute(^^is_constructible_v, __args));
+  return __metafunction(__detail::__metafn_is_constructible_type, __type, __args.data(), __args.size(), current_function());
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
-consteval auto is_default_constructible_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_default_constructible_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_default_constructible_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_default_constructible_type, __r, ^^is_default_constructible_type);
 }
 
-consteval auto is_copy_constructible_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_copy_constructible_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_copy_constructible_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_copy_constructible_type, __r, ^^is_copy_constructible_type);
 }
 
-consteval auto is_move_constructible_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_move_constructible_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_move_constructible_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_move_constructible_type, __r, ^^is_move_constructible_type);
 }
 
-consteval auto is_assignable_type(info __dst, info __src) -> bool try {
-  return extract<bool>(substitute(^^is_assignable_v, {__dst, __src}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_assignable_type(info __dst, info __src) -> bool {
+  return __metafunction(__detail::__metafn_is_assignable_type, __dst, __src, ^^is_assignable_type);
 }
 
-consteval auto is_copy_assignable_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_copy_assignable_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_copy_assignable_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_copy_assignable_type, __r, ^^is_copy_assignable_type);
 }
 
-consteval auto is_move_assignable_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_move_assignable_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_move_assignable_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_move_assignable_type, __r, ^^is_move_assignable_type);
 }
 
 consteval auto is_swappable_with_type(info __dst, info __src) -> bool try {
@@ -2102,127 +2074,78 @@ consteval auto is_swappable_type(info __r) -> bool try {
   throw;
 }
 
-consteval auto is_destructible_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_destructible_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_destructible_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_destructible_type, __r, ^^is_destructible_type);
 }
 
 template <reflection_range _Rp = initializer_list<info>>
 consteval auto is_trivially_constructible_type(info __type, _Rp &&__type_args) try {
   vector<info> __args(from_range, __type_args);
-  __args.insert(__args.begin(), __type);
-
-  return meta::extract<bool>(meta::substitute(^^is_trivially_constructible_v, __args));
+  return __metafunction(__detail::__metafn_is_trivially_constructible_type, __type, __args.data(), __args.size(), current_function());
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
-consteval auto is_trivially_default_constructible_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_trivially_default_constructible_v,
-                                  {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_trivially_default_constructible_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_trivially_default_constructible_type, __r, ^^is_trivially_default_constructible_type);
 }
 
-consteval auto is_trivially_copy_constructible_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_trivially_copy_constructible_v,
-                                  {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_trivially_copy_constructible_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_trivially_copy_constructible_type, __r, ^^is_trivially_copy_constructible_type);
 }
 
-consteval auto is_trivially_move_constructible_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_trivially_move_constructible_v,
-                                  {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_trivially_move_constructible_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_trivially_move_constructible_type, __r, ^^is_trivially_move_constructible_type);
 }
 
-consteval auto is_trivially_assignable_type(info __dst, info __src) -> bool try {
-  return extract<bool>(substitute(^^is_trivially_assignable_v, {__dst, __src}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_trivially_assignable_type(info __dst, info __src) -> bool {
+  return __metafunction(__detail::__metafn_is_trivially_assignable_type, __dst, __src, ^^is_trivially_assignable_type);
 }
 
-consteval auto is_trivially_copy_assignable_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_trivially_copy_assignable_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_trivially_copy_assignable_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_trivially_copy_assignable_type, __r, ^^is_trivially_copy_assignable_type);
 }
 
-consteval auto is_trivially_move_assignable_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_trivially_move_assignable_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_trivially_move_assignable_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_trivially_move_assignable_type, __r, ^^is_trivially_move_assignable_type);
 }
 
-consteval auto is_trivially_destructible_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_trivially_destructible_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_trivially_destructible_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_trivially_destructible_type, __r, ^^is_trivially_destructible_type);
 }
 
 template <reflection_range _Rp = initializer_list<info>>
 consteval auto is_nothrow_constructible_type(info __type, _Rp &&__type_args) try {
   vector<info> __args(from_range, __type_args);
-  __args.insert(__args.begin(), __type);
-
-  return meta::extract<bool>(meta::substitute(^^is_nothrow_constructible_v, __args));
+  return __metafunction(__detail::__metafn_is_nothrow_constructible_type, __type, __args.data(), __args.size(), current_function());
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
-consteval auto is_nothrow_default_constructible_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_nothrow_default_constructible_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_nothrow_default_constructible_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_nothrow_default_constructible_type, __r, ^^is_nothrow_default_constructible_type);
 }
 
-consteval auto is_nothrow_copy_constructible_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_nothrow_copy_constructible_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_nothrow_copy_constructible_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_nothrow_copy_constructible_type, __r, ^^is_nothrow_copy_constructible_type);
 }
 
-consteval auto is_nothrow_move_constructible_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_nothrow_move_constructible_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_nothrow_move_constructible_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_nothrow_move_constructible_type, __r, ^^is_nothrow_move_constructible_type);
 }
 
-consteval auto is_nothrow_assignable_type(info __dst, info __src) -> bool try {
-  return extract<bool>(substitute(^^is_nothrow_assignable_v, {__dst, __src}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_nothrow_assignable_type(info __dst, info __src) -> bool {
+  return __metafunction(__detail::__metafn_is_nothrow_assignable_type, __dst, __src, ^^is_nothrow_assignable_type);
 }
 
-consteval auto is_nothrow_copy_assignable_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_nothrow_copy_assignable_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_nothrow_copy_assignable_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_nothrow_copy_assignable_type, __r, ^^is_nothrow_copy_assignable_type);
 }
 
-consteval auto is_nothrow_move_assignable_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_nothrow_move_assignable_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_nothrow_move_assignable_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_nothrow_move_assignable_type, __r, ^^is_nothrow_move_assignable_type);
 }
 
 consteval auto is_nothrow_swappable_with_type(info __dst, info __src) -> bool try {
@@ -2239,92 +2162,52 @@ consteval auto is_nothrow_swappable_type(info __r) -> bool try {
   throw;
 }
 
-consteval auto is_nothrow_destructible_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_nothrow_destructible_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_nothrow_destructible_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_nothrow_destructible_type, __r, ^^is_nothrow_destructible_type);
 }
 
-consteval auto is_implicit_lifetime_type(info __r) -> bool try {
-  return extract<bool>(substitute(^^is_implicit_lifetime_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_implicit_lifetime_type(info __r) -> bool {
+  return __metafunction(__detail::__metafn_is_implicit_lifetime_type, __r, ^^is_implicit_lifetime_type);
 }
 
-consteval auto is_virtual_base_of_type(info __base, info __derived) -> bool try {
-  return extract<bool>(substitute(^^is_virtual_base_of_v, {__base, __derived}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_virtual_base_of_type(info __base, info __derived) -> bool {
+  return __metafunction(__detail::__metafn_is_virtual_base_of_type, __base, __derived, ^^is_virtual_base_of_type);
 }
 
-consteval auto is_layout_compatible_type(info __type1, info __type2) -> bool try {
-  return extract<bool>(substitute(^^is_layout_compatible_v, {__type1, __type2}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_layout_compatible_type(info __type1, info __type2) -> bool {
+  return __metafunction(__detail::__metafn_is_layout_compatible_type, __type1, __type2, ^^is_layout_compatible_type);
 }
 
-consteval auto is_pointer_interconvertible_base_of_type(info __base,
-                                                        info __derived) -> bool try {
-  return extract<bool>(substitute(^^is_pointer_interconvertible_base_of_v,
-                                  {__base, __derived}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_pointer_interconvertible_base_of_type(info __base, info __derived) -> bool {
+  return __metafunction(__detail::__metafn_is_pointer_interconvertible_base_of_type, __base, __derived, ^^is_pointer_interconvertible_base_of_type);
 }
 
-consteval auto has_virtual_destructor(info __r) -> bool try {
-  return extract<bool>(substitute(^^has_virtual_destructor_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto has_virtual_destructor(info __r) -> bool {
+  return __metafunction(__detail::__metafn_has_virtual_destructor, __r, ^^has_virtual_destructor);
 }
 
-consteval auto has_unique_object_representations(info __r) -> bool try {
-  return extract<bool>(substitute(^^has_unique_object_representations_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto has_unique_object_representations(info __r) -> bool {
+  return __metafunction(__detail::__metafn_has_unique_object_representations, __r, ^^has_unique_object_representations);
 }
 
-consteval auto reference_constructs_from_temporary(info __dst, info __src) -> bool try {
-  return extract<bool>(substitute(^^reference_constructs_from_temporary_v,
-                                  {__dst, __src}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto reference_constructs_from_temporary(info __dst, info __src) -> bool {
+  return __metafunction(__detail::__metafn_reference_constructs_from_temporary, __dst, __src, ^^reference_constructs_from_temporary);
 }
 
-consteval auto reference_converts_from_temporary(info __dst, info __src) -> bool try {
-  return extract<bool>(substitute(^^reference_converts_from_temporary_v,
-                                  {__dst, __src}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto reference_converts_from_temporary(info __dst, info __src) -> bool {
+  return __metafunction(__detail::__metafn_reference_converts_from_temporary, __dst, __src, ^^reference_converts_from_temporary);
 }
 
-consteval auto rank(info __r) -> size_t try {
-  return extract<size_t>(substitute(^^rank_v, {__r}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto rank(info __r) -> size_t {
+  return __metafunction(__detail::__metafn_rank, __r, ^^rank);
 }
 
-consteval auto extent(info __r, unsigned __i = 0) -> size_t try {
-  return extract<size_t>(substitute(^^extent_v, {__r, reflect_constant(__i)}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto extent(info __r, unsigned __i = 0) -> size_t {
+  return __metafunction(__detail::__metafn_extent, __r, __i, ^^extent);
 }
 
-consteval auto is_same_type(info __r, info __s) -> bool try {
-  return extract<bool>(substitute(^^is_same_v, {__r, __s}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_same_type(info __r, info __s) -> bool {
+  return __metafunction(__detail::__metafn_is_same_type, __r, __s, ^^is_same_type);
 }
 
 #if _LIBCPP_STD_VER >= 26 && __has_builtin(__builtin_type_order)
@@ -2338,25 +2221,16 @@ consteval auto type_order(info __r, info __s) -> strong_ordering try {
 }
 #endif
 
-consteval auto is_base_of_type(info __r, info __s) -> bool try {
-  return extract<bool>(substitute(^^is_base_of_v, {__r, __s}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_base_of_type(info __r, info __s) -> bool {
+  return __metafunction(__detail::__metafn_is_base_of_type, __r, __s, ^^is_base_of_type);
 }
 
-consteval auto is_convertible_type(info __r, info __s) -> bool try {
-  return extract<bool>(substitute(^^is_convertible_v, {__r, __s}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_convertible_type(info __r, info __s) -> bool {
+  return __metafunction(__detail::__metafn_is_convertible_type, __r, __s, ^^is_convertible_type);
 }
 
-consteval auto is_nothrow_convertible_type(info __r, info __s) -> bool try {
-  return extract<bool>(substitute(^^is_nothrow_convertible_v, {__r, __s}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto is_nothrow_convertible_type(info __r, info __s) -> bool {
+  return __metafunction(__detail::__metafn_is_nothrow_convertible_type, __r, __s, ^^is_nothrow_convertible_type);
 }
 
 template <reflection_range _Rp = initializer_list<info>>
@@ -2406,73 +2280,46 @@ consteval auto is_nothrow_invocable_r_type(info __result, info __type,
   throw;
 }
 
-consteval auto remove_const(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^remove_const_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto remove_const(info __type) -> info {
+  return __metafunction(__detail::__metafn_remove_const, __type, ^^remove_const);
 }
 
-consteval auto remove_volatile(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^remove_volatile_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto remove_volatile(info __type) -> info {
+  return __metafunction(__detail::__metafn_remove_volatile, __type, ^^remove_volatile);
 }
 
-consteval auto remove_cv(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^remove_cv_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, ^^remove_cv);
-  throw;
+consteval auto remove_cv(info __type) -> info {
+  return __metafunction(__detail::__metafn_remove_cv, __type, ^^remove_cv);
 }
 
-consteval auto add_const(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^add_const_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto add_const(info __type) -> info {
+  return __metafunction(__detail::__metafn_add_const, __type, ^^add_const);
 }
 
-consteval auto add_volatile(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^add_volatile_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto add_volatile(info __type) -> info {
+  return __metafunction(__detail::__metafn_add_volatile, __type, ^^add_volatile);
 }
 
-consteval auto add_cv(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^add_cv_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto add_cv(info __type) -> info {
+  return __metafunction(__detail::__metafn_add_cv, __type, ^^add_cv);
 }
 
-consteval auto remove_reference(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^remove_reference_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto remove_reference(info __type) -> info {
+  return __metafunction(__detail::__metafn_remove_reference, __type, ^^remove_reference);
 }
 
-consteval auto add_lvalue_reference(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^add_lvalue_reference_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto add_lvalue_reference(info __type) -> info {
+  return __metafunction(__detail::__metafn_add_lvalue_reference, __type, ^^add_lvalue_reference);
 }
 
-consteval auto add_rvalue_reference(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^add_rvalue_reference_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto add_rvalue_reference(info __type) -> info {
+  return __metafunction(__detail::__metafn_add_rvalue_reference, __type, ^^add_rvalue_reference);
 }
 
 consteval auto make_signed(info __type) -> info try {
   if (!(is_integral_type(__type) || is_enum_type(__type)) || remove_cv(__detail::__underlying_entity_of(__type)) == ^^bool)
     throw __lib_exception(u8"make_signed requires an integral or enumeration type other than bool", ^^make_signed, source_location::current(__builtin_meta_call_origin()));
-  return __detail::__underlying_entity_of(substitute(^^make_signed_t, {__type}));
+  return __metafunction(__detail::__metafn_make_signed, __type, ^^make_signed);
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
@@ -2481,52 +2328,34 @@ consteval auto make_signed(info __type) -> info try {
 consteval auto make_unsigned(info __type) -> info try {
   if (!(is_integral_type(__type) || is_enum_type(__type)) || remove_cv(__detail::__underlying_entity_of(__type)) == ^^bool)
     throw __lib_exception(u8"make_unsigned requires an integral or enumeration type other than bool", ^^make_unsigned, source_location::current(__builtin_meta_call_origin()));
-  return __detail::__underlying_entity_of(substitute(^^make_unsigned_t, {__type}));
+  return __metafunction(__detail::__metafn_make_unsigned, __type, ^^make_unsigned);
 } catch (exception& __e) {
   __set_exception_from(__e, current_function());
   throw;
 }
 
-consteval auto remove_extent(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^remove_extent_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto remove_extent(info __type) -> info {
+  return __metafunction(__detail::__metafn_remove_extent, __type, ^^remove_extent);
 }
 
-consteval auto remove_all_extents(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^remove_all_extents_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto remove_all_extents(info __type) -> info {
+  return __metafunction(__detail::__metafn_remove_all_extents, __type, ^^remove_all_extents);
 }
 
-consteval auto remove_pointer(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^remove_pointer_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto remove_pointer(info __type) -> info {
+  return __metafunction(__detail::__metafn_remove_pointer, __type, ^^remove_pointer);
 }
 
-consteval auto add_pointer(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^add_pointer_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto add_pointer(info __type) -> info {
+  return __metafunction(__detail::__metafn_add_pointer, __type, ^^add_pointer);
 }
 
-consteval auto remove_cvref(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^remove_cvref_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto remove_cvref(info __type) -> info {
+  return __metafunction(__detail::__metafn_remove_cvref, __type, ^^remove_cvref);
 }
 
-consteval auto decay(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^decay_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto decay(info __type) -> info {
+  return __metafunction(__detail::__metafn_decay, __type, ^^decay);
 }
 
 template <reflection_range _Rp = initializer_list<info>>
@@ -2545,11 +2374,8 @@ consteval auto common_reference(_Rp &&__args) -> info try {
   throw;
 }
 
-consteval auto underlying_type(info __type) -> info try {
-  return __detail::__underlying_entity_of(substitute(^^underlying_type_t, {__type}));
-} catch (exception& __e) {
-  __set_exception_from(__e, current_function());
-  throw;
+consteval auto underlying_type(info __type) -> info {
+  return __metafunction(__detail::__metafn_underlying_type, __type, ^^underlying_type);
 }
 
 template <reflection_range _Rp = initializer_list<info>>

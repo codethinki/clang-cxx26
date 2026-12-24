@@ -298,6 +298,44 @@ public:
     return (Result == Sema::AR_accessible);
   }
 
+  std::optional<bool> EvaluateTypeTrait(TypeTrait Kind,
+                                        ArrayRef<QualType> Types,
+                                        SourceLocation Loc,
+                                        std::string &Reason) override {
+    EnterExpressionEvaluationContext Unevaluated(
+        S, Sema::ExpressionEvaluationContext::Unevaluated);
+    Sema::ContextRAII TUContext(S, S.Context.getTranslationUnitDecl());
+    SmallVector<TypeSourceInfo *, 4> Args;
+    for (QualType T : Types)
+      Args.push_back(S.Context.getTrivialTypeSourceInfo(T, Loc));
+
+    TemplateDeductionInfo Info(Loc);
+    Sema::SFINAETrap Trap(S, Info);
+    Trap.trapEveryError();
+    ExprResult Trait = S.BuildTypeTrait(Kind, Loc, Args, Loc);
+    if (Trait.isUsable() && !Trap.hasErrorOccurred() &&
+        !Trait.get()->isValueDependent())
+      return cast<TypeTraitExpr>(Trait.get())->getBoolValue();
+
+    if (Info.hasSFINAEDiagnostic()) {
+      PartialDiagnosticAt Error{SourceLocation(),
+                                PartialDiagnostic::NullDiagnostic()};
+      Info.takeSFINAEDiagnostic(Error);
+      SmallString<128> Message;
+      Error.second.EmitToString(S.getDiagnostics(), Message);
+      Reason = std::string(Message);
+    }
+    return std::nullopt;
+  }
+
+  QualType TransformType(UnaryTransformType::UTTKind Kind, QualType T,
+                         SourceLocation Loc) override {
+    Sema::SFINAETrap Trap(S);
+    Trap.trapEveryError();
+    QualType Result = S.BuildUnaryTransformType(T, Kind, Loc);
+    return Trap.hasErrorOccurred() ? QualType() : Result;
+  }
+
   bool EnsureInstantiated(Decl *D, SourceRange Range) override {
     auto validateConstraints = [&](TemplateDecl *TDecl,
                                  ArrayRef<TemplateArgument> TArgs) {
