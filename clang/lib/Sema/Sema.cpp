@@ -1697,7 +1697,11 @@ void Sema::EmitDiagnostic(unsigned DiagID, const DiagnosticBuilder &DB) {
   Diagnostic DiagInfo(&Diags, DB);
   if (SFINAETrap *Trap = getSFINAEContext()) {
     sema::TemplateDeductionInfo *Info = Trap->getDeductionInfo();
-    switch (DiagnosticIDs::getDiagnosticSFINAEResponse(DiagInfo.getID())) {
+    DiagnosticIDs::SFINAEResponse Response =
+        DiagnosticIDs::getDiagnosticSFINAEResponse(DiagInfo.getID());
+    if (Response == DiagnosticIDs::SFINAE_Report && Trap->trapsEveryError())
+      Response = DiagnosticIDs::SFINAE_SubstitutionFailure;
+    switch (Response) {
     case DiagnosticIDs::SFINAE_Report:
       // We'll report the diagnostic below.
       break;

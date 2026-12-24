@@ -31,6 +31,7 @@
 #include "clang/Basic/DiagnosticMetafn.h"
 #include "clang/Basic/IdentifierTable.h"
 #include "clang/Basic/SourceManager.h"
+#include "clang/Basic/TypeTraits.h"
 #include "clang/Lex/Lexer.h"
 #include "llvm/ADT/SmallPtrSet.h"
 #include "llvm/ADT/SmallVector.h"
@@ -769,6 +770,82 @@ static bool is_string_literal(APValue &Result, ASTContext &C, MetaActions &Meta,
                               Decl *ContainingDecl);
 
 // -----------------------------------------------------------------------------
+// The functions of [meta.reflection.traits]
+//
+// They ask the compiler directly. An operand that is no type is reported like
+// a failed substitution into the template of <type_traits> with that meaning.
+// -----------------------------------------------------------------------------
+
+/// How the operands of a type trait follow from the type that a function like
+/// is_copy_constructible_type is called with.
+enum class TraitOperands {
+  Given,
+  CopyConstruction,
+  MoveConstruction,
+  CopyAssignment,
+  MoveAssignment,
+};
+
+static bool evaluateTypes(SmallVectorImpl<QualType> &Types, ASTContext &C,
+                          MetaActions &Meta, const EvalFn &Evaluator,
+                          const DiagFn &Diagnoser, SourceRange Range,
+                          ArrayRef<Expr *> Args, StringRef Trait);
+static bool evaluateTypeTrait(APValue &Result, ASTContext &C, MetaActions &Meta,
+                              const DiagFn &Diagnoser, SourceRange Range,
+                              SmallVectorImpl<QualType> &Types, StringRef Trait,
+                              TypeTrait Kind, TraitOperands Operands);
+static bool transformType(APValue &Result, ASTContext &C, MetaActions &Meta,
+                          const DiagFn &Diagnoser, SourceRange Range,
+                          QualType T, StringRef Trait,
+                          UnaryTransformType::UTTKind Kind);
+static bool isFloatingPoint(QualType T);
+static QualType addQualifiers(ASTContext &C, QualType T, unsigned CVRQuals);
+static APValue makeBool(ASTContext &C, bool B);
+static APValue makeReflection(QualType QT);
+static bool SetAndSucceed(APValue &Out, const APValue &Result);
+
+// 'NumArgs' does not count the origin of an exception, the last argument. The
+// code gets the operands as 'Types', and the first one as 'T'.
+#define TYPE_FUNCTION(ResultKind, Trait, NumArgs, ...)                         \
+  {Metafunction::ResultKind, NumArgs + 1, NumArgs + 1,                         \
+   [](APValue &Result, ASTContext &C, MetaActions &Meta, EvalFn Evaluator,     \
+      DiagFn Diagnoser, bool, QualType, SourceRange Range,                     \
+      ArrayRef<Expr *> Args, Decl *) {                                         \
+     SmallVector<QualType, 4> Types;                                           \
+     if (evaluateTypes(Types, C, Meta, Evaluator, Diagnoser, Range, Args,      \
+                       #Trait))                                                \
+       return true;                                                            \
+     [[maybe_unused]] QualType T = Types.front();                              \
+     __VA_ARGS__                                                               \
+   },                                                                          \
+   /*Throws=*/true}
+#define TYPE_TRAIT(Trait, NumArgs, Kind, Operands)                             \
+  TYPE_FUNCTION(MFRK_bool, Trait, NumArgs,                                     \
+                return evaluateTypeTrait(Result, C, Meta, Diagnoser, Range,    \
+                                         Types, #Trait, Kind,                  \
+                                         TraitOperands::Operands);)
+#define TYPE_PREDICATE(Trait, Condition)                                       \
+  TYPE_FUNCTION(MFRK_bool, Trait, 1,                                           \
+                return SetAndSucceed(Result, makeBool(C, Condition));)
+#define TYPE_TRANSFORMATION(Trait, Kind)                                       \
+  TYPE_FUNCTION(MFRK_metaInfo, Trait, 1,                                       \
+                return transformType(Result, C, Meta, Diagnoser, Range, T,     \
+                                     #Trait, UnaryTransformType::Kind);)
+#define TYPE_QUALIFIERS(Trait, Quals)                                          \
+  TYPE_FUNCTION(MFRK_metaInfo, Trait, 1,                                       \
+                return SetAndSucceed(                                          \
+                    Result, makeReflection(addQualifiers(C, T, Quals)));)
+
+static bool rank(APValue &Result, ASTContext &C, MetaActions &Meta,
+                 EvalFn Evaluator, DiagFn Diagnoser, bool AllowInjection,
+                 QualType ResultTy, SourceRange Range, ArrayRef<Expr *> Args,
+                 Decl *ContainingDecl);
+static bool extent(APValue &Result, ASTContext &C, MetaActions &Meta,
+                   EvalFn Evaluator, DiagFn Diagnoser, bool AllowInjection,
+                   QualType ResultTy, SourceRange Range, ArrayRef<Expr *> Args,
+                   Decl *ContainingDecl);
+
+// -----------------------------------------------------------------------------
 // Metafunction table
 //
 // Order of entries MUST be kept in sync with order of declarations in the
@@ -776,6 +853,7 @@ static bool is_string_literal(APValue &Result, ASTContext &C, MetaActions &Meta,
 // header file.
 // -----------------------------------------------------------------------------
 
+// clang-format off
 static constexpr Metafunction Metafunctions[] = {
   // Kind, MinArgs, MaxArgs, Impl
 
@@ -910,7 +988,112 @@ static constexpr Metafunction Metafunctions[] = {
   { Metafunction::MFRK_bool, 1, 1, is_closure_type },
   { Metafunction::MFRK_bool, 1, 1, is_string_literal },
   { Metafunction::MFRK_metaInfo, 6, 6, reflect_array_object, true },
+
+  // [meta.reflection.traits]: questions about one type
+  TYPE_TRAIT(is_void_v, 1, UTT_IsVoid, Given),
+  TYPE_PREDICATE(is_null_pointer_v, T->isNullPtrType()),
+  TYPE_TRAIT(is_integral_v, 1, UTT_IsIntegral, Given),
+  TYPE_PREDICATE(is_floating_point_v, isFloatingPoint(T)),
+  TYPE_TRAIT(is_array_v, 1, UTT_IsArray, Given),
+  TYPE_TRAIT(is_pointer_v, 1, UTT_IsPointer, Given),
+  TYPE_TRAIT(is_lvalue_reference_v, 1, UTT_IsLvalueReference, Given),
+  TYPE_TRAIT(is_rvalue_reference_v, 1, UTT_IsRvalueReference, Given),
+  TYPE_TRAIT(is_member_object_pointer_v, 1, UTT_IsMemberObjectPointer, Given),
+  TYPE_TRAIT(is_member_function_pointer_v, 1, UTT_IsMemberFunctionPointer, Given),
+  TYPE_TRAIT(is_enum_v, 1, UTT_IsEnum, Given),
+  TYPE_TRAIT(is_union_v, 1, UTT_IsUnion, Given),
+  TYPE_TRAIT(is_class_v, 1, UTT_IsClass, Given),
+  TYPE_TRAIT(is_function_v, 1, UTT_IsFunction, Given),
+  TYPE_TRAIT(is_reference_v, 1, UTT_IsReference, Given),
+  TYPE_PREDICATE(is_arithmetic_v, T->isIntegralType(C) || isFloatingPoint(T)),
+  TYPE_TRAIT(is_fundamental_v, 1, UTT_IsFundamental, Given),
+  TYPE_TRAIT(is_object_v, 1, UTT_IsObject, Given),
+  TYPE_TRAIT(is_scalar_v, 1, UTT_IsScalar, Given),
+  TYPE_TRAIT(is_compound_v, 1, UTT_IsCompound, Given),
+  TYPE_TRAIT(is_member_pointer_v, 1, UTT_IsMemberPointer, Given),
+  TYPE_TRAIT(is_const_v, 1, UTT_IsConst, Given),
+  TYPE_TRAIT(is_volatile_v, 1, UTT_IsVolatile, Given),
+  TYPE_TRAIT(is_trivially_copyable_v, 1, UTT_IsTriviallyCopyable, Given),
+  TYPE_TRAIT(is_standard_layout_v, 1, UTT_IsStandardLayout, Given),
+  TYPE_TRAIT(is_empty_v, 1, UTT_IsEmpty, Given),
+  TYPE_TRAIT(is_polymorphic_v, 1, UTT_IsPolymorphic, Given),
+  TYPE_TRAIT(is_abstract_v, 1, UTT_IsAbstract, Given),
+  TYPE_TRAIT(is_final_v, 1, UTT_IsFinal, Given),
+  TYPE_TRAIT(is_aggregate_v, 1, UTT_IsAggregate, Given),
+  TYPE_TRAIT(is_implicit_lifetime_v, 1, UTT_IsImplicitLifetime, Given),
+  TYPE_TRAIT(is_signed_v, 1, UTT_IsSigned, Given),
+  TYPE_TRAIT(is_unsigned_v, 1, UTT_IsUnsigned, Given),
+  TYPE_TRAIT(is_bounded_array_v, 1, UTT_IsBoundedArray, Given),
+  TYPE_TRAIT(is_unbounded_array_v, 1, UTT_IsUnboundedArray, Given),
+  TYPE_TRAIT(is_scoped_enum_v, 1, UTT_IsScopedEnum, Given),
+  TYPE_TRAIT(is_destructible_v, 1, UTT_IsDestructible, Given),
+  TYPE_TRAIT(is_trivially_destructible_v, 1, UTT_IsTriviallyDestructible, Given),
+  TYPE_TRAIT(is_nothrow_destructible_v, 1, UTT_IsNothrowDestructible, Given),
+  TYPE_TRAIT(has_virtual_destructor_v, 1, UTT_HasVirtualDestructor, Given),
+  TYPE_TRAIT(has_unique_object_representations_v, 1, UTT_HasUniqueObjectRepresentations, Given),
+  TYPE_TRAIT(is_default_constructible_v, 1, TT_IsConstructible, Given),
+  TYPE_TRAIT(is_copy_constructible_v, 1, TT_IsConstructible, CopyConstruction),
+  TYPE_TRAIT(is_move_constructible_v, 1, TT_IsConstructible, MoveConstruction),
+  TYPE_TRAIT(is_copy_assignable_v, 1, BTT_IsAssignable, CopyAssignment),
+  TYPE_TRAIT(is_move_assignable_v, 1, BTT_IsAssignable, MoveAssignment),
+  TYPE_TRAIT(is_trivially_default_constructible_v, 1, TT_IsTriviallyConstructible, Given),
+  TYPE_TRAIT(is_trivially_copy_constructible_v, 1, TT_IsTriviallyConstructible, CopyConstruction),
+  TYPE_TRAIT(is_trivially_move_constructible_v, 1, TT_IsTriviallyConstructible, MoveConstruction),
+  TYPE_TRAIT(is_trivially_copy_assignable_v, 1, BTT_IsTriviallyAssignable, CopyAssignment),
+  TYPE_TRAIT(is_trivially_move_assignable_v, 1, BTT_IsTriviallyAssignable, MoveAssignment),
+  TYPE_TRAIT(is_nothrow_default_constructible_v, 1, TT_IsNothrowConstructible, Given),
+  TYPE_TRAIT(is_nothrow_copy_constructible_v, 1, TT_IsNothrowConstructible, CopyConstruction),
+  TYPE_TRAIT(is_nothrow_move_constructible_v, 1, TT_IsNothrowConstructible, MoveConstruction),
+  TYPE_TRAIT(is_nothrow_copy_assignable_v, 1, BTT_IsNothrowAssignable, CopyAssignment),
+  TYPE_TRAIT(is_nothrow_move_assignable_v, 1, BTT_IsNothrowAssignable, MoveAssignment),
+  { Metafunction::MFRK_sizeT, 2, 2, rank, true },
+  { Metafunction::MFRK_sizeT, 3, 3, extent, true },
+
+  // Questions about two types
+  TYPE_TRAIT(is_assignable_v, 2, BTT_IsAssignable, Given),
+  TYPE_TRAIT(is_trivially_assignable_v, 2, BTT_IsTriviallyAssignable, Given),
+  TYPE_TRAIT(is_nothrow_assignable_v, 2, BTT_IsNothrowAssignable, Given),
+  TYPE_TRAIT(reference_constructs_from_temporary_v, 2, BTT_ReferenceConstructsFromTemporary, Given),
+  TYPE_TRAIT(reference_converts_from_temporary_v, 2, BTT_ReferenceConvertsFromTemporary, Given),
+  TYPE_TRAIT(is_same_v, 2, BTT_IsSame, Given),
+  TYPE_TRAIT(is_base_of_v, 2, BTT_IsBaseOf, Given),
+  TYPE_TRAIT(is_virtual_base_of_v, 2, BTT_IsVirtualBaseOf, Given),
+  TYPE_TRAIT(is_convertible_v, 2, BTT_IsConvertible, Given),
+  TYPE_TRAIT(is_nothrow_convertible_v, 2, BTT_IsNothrowConvertible, Given),
+  TYPE_TRAIT(is_layout_compatible_v, 2, BTT_IsLayoutCompatible, Given),
+  TYPE_TRAIT(is_pointer_interconvertible_base_of_v, 2, BTT_IsPointerInterconvertibleBaseOf, Given),
+
+  // Questions about a type and a list of types, which is an array and its size
+  TYPE_TRAIT(is_constructible_v, 3, TT_IsConstructible, Given),
+  TYPE_TRAIT(is_trivially_constructible_v, 3, TT_IsTriviallyConstructible, Given),
+  TYPE_TRAIT(is_nothrow_constructible_v, 3, TT_IsNothrowConstructible, Given),
+
+  // Transformations of a type
+  TYPE_QUALIFIERS(add_const_t, Qualifiers::Const),
+  TYPE_QUALIFIERS(add_volatile_t, Qualifiers::Volatile),
+  TYPE_QUALIFIERS(add_cv_t, Qualifiers::Const | Qualifiers::Volatile),
+  TYPE_TRANSFORMATION(remove_const_t, RemoveConst),
+  TYPE_TRANSFORMATION(remove_volatile_t, RemoveVolatile),
+  TYPE_TRANSFORMATION(remove_cv_t, RemoveCV),
+  TYPE_TRANSFORMATION(remove_reference_t, RemoveReference),
+  TYPE_TRANSFORMATION(add_lvalue_reference_t, AddLvalueReference),
+  TYPE_TRANSFORMATION(add_rvalue_reference_t, AddRvalueReference),
+  TYPE_TRANSFORMATION(make_signed_t, MakeSigned),
+  TYPE_TRANSFORMATION(make_unsigned_t, MakeUnsigned),
+  TYPE_TRANSFORMATION(remove_extent_t, RemoveExtent),
+  TYPE_TRANSFORMATION(remove_all_extents_t, RemoveAllExtents),
+  TYPE_TRANSFORMATION(remove_pointer_t, RemovePointer),
+  TYPE_TRANSFORMATION(add_pointer_t, AddPointer),
+  TYPE_TRANSFORMATION(remove_cvref_t, RemoveCVRef),
+  TYPE_TRANSFORMATION(decay_t, Decay),
+  TYPE_TRANSFORMATION(underlying_type_t, EnumUnderlyingType),
 };
+// clang-format on
+#undef TYPE_QUALIFIERS
+#undef TYPE_TRANSFORMATION
+#undef TYPE_PREDICATE
+#undef TYPE_TRAIT
+#undef TYPE_FUNCTION
 constexpr const unsigned NumMetafunctions = sizeof(Metafunctions) /
                                             sizeof(Metafunction);
 
@@ -3124,6 +3307,146 @@ static TemplateArgument TArgFromReflection(ASTContext &C, MetaActions &Meta,
     llvm_unreachable("unimplemented for template argument kind");
   }
   return TemplateArgument();
+}
+
+/// Evaluates the types in 'Args', which are reflections or an array of
+/// reflections and its size. The last argument is the origin of an exception.
+static bool evaluateTypes(SmallVectorImpl<QualType> &Types, ASTContext &C,
+                          MetaActions &Meta, const EvalFn &Evaluator,
+                          const DiagFn &Diagnoser, SourceRange Range,
+                          ArrayRef<Expr *> Args, StringRef Trait) {
+  SmallVector<APValue, 4> Operands;
+  Args = Args.drop_back();
+  for (size_t I = 0; I != Args.size(); ++I) {
+    if (Args[I]->getType()->isReflectionType()) {
+      if (!Evaluator(Operands.emplace_back(), Args[I], true))
+        return true;
+      continue;
+    }
+    // The dimension of extent.
+    if (!Args[I]->getType()->isPointerType())
+      continue;
+
+    APValue Size;
+    if (!Evaluator(Size, Args[I + 1], true))
+      return true;
+    for (uint64_t K = 0, N = Size.getInt().getZExtValue(); K != N; ++K) {
+      llvm::APInt Index(C.getTypeSize(C.getSizeType()), K);
+      Expr *Element = new (C) ArraySubscriptExpr(
+          Args[I],
+          IntegerLiteral::Create(C, Index, C.getSizeType(), Range.getBegin()),
+          C.MetaInfoTy, VK_LValue, OK_Ordinary, Range.getBegin());
+      if (!Evaluator(Operands.emplace_back(), Element, true))
+        return true;
+    }
+    ++I;
+  }
+
+  for (const APValue &Operand : Operands)
+    if (!CanActAsTemplateArg(Operand))
+      return Meta.ThrowMetaException(
+          Range.getBegin(), "reflection cannot be a template argument");
+  for (const APValue &Operand : Operands) {
+    if (!Operand.isReflectedType())
+      return Diagnoser(Range.getBegin(), diag::metafn_substitution_failed)
+             << ("'" + Trait + "'").str() << Range;
+    Types.push_back(Operand.getReflectedType().getCanonicalType());
+  }
+  return false;
+}
+
+static bool evaluateTypeTrait(APValue &Result, ASTContext &C, MetaActions &Meta,
+                              const DiagFn &Diagnoser, SourceRange Range,
+                              SmallVectorImpl<QualType> &Types, StringRef Trait,
+                              TypeTrait Kind, TraitOperands Operands) {
+  auto AddReference = [&](QualType T, UnaryTransformType::UTTKind Kind) {
+    return Meta.TransformType(Kind, T, Range.getBegin());
+  };
+  if (Operands != TraitOperands::Given) {
+    QualType T = Types.front();
+    bool IsCopy = Operands == TraitOperands::CopyConstruction ||
+                  Operands == TraitOperands::CopyAssignment;
+    Types.push_back(
+        IsCopy ? AddReference(addQualifiers(C, T, Qualifiers::Const),
+                              UnaryTransformType::AddLvalueReference)
+               : AddReference(T, UnaryTransformType::AddRvalueReference));
+    if (Operands == TraitOperands::CopyAssignment ||
+        Operands == TraitOperands::MoveAssignment)
+      Types.front() = AddReference(T, UnaryTransformType::AddLvalueReference);
+  }
+
+  std::string Reason;
+  std::optional<bool> Value =
+      Meta.EvaluateTypeTrait(Kind, Types, Range.getBegin(), Reason);
+  if (Value)
+    return SetAndSucceed(Result, makeBool(C, *Value));
+  if (!Reason.empty())
+    return Meta.ThrowMetaException(Range.getBegin(), Reason);
+  return Diagnoser(Range.getBegin(), diag::metafn_substitution_failed)
+         << ("'" + Trait + "'").str() << Range;
+}
+
+static bool transformType(APValue &Result, ASTContext &C, MetaActions &Meta,
+                          const DiagFn &Diagnoser, SourceRange Range,
+                          QualType T, StringRef Trait,
+                          UnaryTransformType::UTTKind Kind) {
+  T = Meta.TransformType(Kind, T, Range.getBegin());
+  if (T.isNull())
+    return Diagnoser(Range.getBegin(), diag::metafn_substitution_failed)
+           << ("'" + Trait + "'").str() << Range;
+  return SetAndSucceed(Result, makeReflection(T.getCanonicalType()));
+}
+
+/// The standard and the extended floating-point types of C++.
+/// __is_floating_point is also true for complex types, __fp16 and __ibm128.
+static bool isFloatingPoint(QualType T) {
+  const auto *BT = T->getAs<BuiltinType>();
+  return BT && BT->isFloatingPoint() && BT->getKind() != BuiltinType::Half &&
+         BT->getKind() != BuiltinType::Ibm128;
+}
+
+/// The type 'const T', which is 'T' for a reference or a function.
+static QualType addQualifiers(ASTContext &C, QualType T, unsigned CVRQuals) {
+  if (T->isReferenceType() || T->isFunctionType())
+    return T;
+  return C.getCVRQualifiedType(T, CVRQuals).getCanonicalType();
+}
+
+static bool rank(APValue &Result, ASTContext &C, MetaActions &Meta,
+                 EvalFn Evaluator, DiagFn Diagnoser, bool AllowInjection,
+                 QualType ResultTy, SourceRange Range, ArrayRef<Expr *> Args,
+                 Decl *ContainingDecl) {
+  SmallVector<QualType, 1> Types;
+  if (evaluateTypes(Types, C, Meta, Evaluator, Diagnoser, Range, Args,
+                    "rank_v"))
+    return true;
+
+  uint64_t Rank = 0;
+  for (const ArrayType *AT = C.getAsArrayType(Types.front()); AT;
+       AT = C.getAsArrayType(AT->getElementType()))
+    ++Rank;
+  return SetAndSucceed(Result, APValue(C.MakeIntValue(Rank, C.getSizeType())));
+}
+
+static bool extent(APValue &Result, ASTContext &C, MetaActions &Meta,
+                   EvalFn Evaluator, DiagFn Diagnoser, bool AllowInjection,
+                   QualType ResultTy, SourceRange Range, ArrayRef<Expr *> Args,
+                   Decl *ContainingDecl) {
+  SmallVector<QualType, 1> Types;
+  if (evaluateTypes(Types, C, Meta, Evaluator, Diagnoser, Range, Args,
+                    "extent_v"))
+    return true;
+  APValue Dimension;
+  if (!Evaluator(Dimension, Args[1], true))
+    return true;
+
+  const ArrayType *AT = C.getAsArrayType(Types.front());
+  for (uint64_t I = Dimension.getInt().getZExtValue(); AT && I; --I)
+    AT = C.getAsArrayType(AT->getElementType());
+  const auto *CAT = dyn_cast_or_null<ConstantArrayType>(AT);
+  uint64_t Extent = CAT ? CAT->getLimitedSize() : 0;
+  return SetAndSucceed(Result,
+                       APValue(C.MakeIntValue(Extent, C.getSizeType())));
 }
 
 bool substitute(APValue &Result, ASTContext &C, MetaActions &Meta,

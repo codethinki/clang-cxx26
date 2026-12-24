@@ -12855,6 +12855,7 @@ public:
   class SFINAETrap : SFINAEContextBase {
     bool HasErrorOcurred = false;
     bool WithAccessChecking = false;
+    bool TrapsEveryError = false;
     bool PrevLastDiagnosticIgnored =
         S.getDiagnostics().isLastDiagnosticIgnored();
     sema::TemplateDeductionInfo *DeductionInfo = nullptr;
@@ -12890,6 +12891,11 @@ public:
     void setErrorOccurred() { HasErrorOcurred = true; }
 
     bool withAccessChecking() const { return WithAccessChecking; }
+
+    /// Also trap the errors of the immediate context that are reported in spite
+    /// of SFINAE, like an incomplete type in a type trait.
+    void trapEveryError() { TrapsEveryError = true; }
+    bool trapsEveryError() const { return TrapsEveryError; }
   };
 
   /// RAII class used to indicate that we are performing provisional

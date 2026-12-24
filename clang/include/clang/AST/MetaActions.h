@@ -96,10 +96,13 @@
 #include <clang/AST/TemplateBase.h>
 #include <clang/AST/Type.h>
 #include <clang/Basic/SourceLocation.h>
+#include <clang/Basic/TypeTraits.h>
+#include <functional>
 #include <llvm/ADT/ArrayRef.h>
 #include <llvm/ADT/SmallVector.h>
 #include <llvm/ADT/StringRef.h>
-#include <functional>
+#include <optional>
+#include <string>
 
 namespace clang {
 
@@ -247,6 +250,23 @@ public:
 
   virtual AttributeCommonInfo *SynthesizeAnnotation(Expr *CE,
                                                     SourceLocation Loc) = 0;
+
+  // ==================
+  // Type Trait Support
+  // ==================
+
+  // Returns the value of the type trait 'Kind' for 'Types'. If the trait is
+  // ill-formed for them, for example because a type is incomplete, there is no
+  // value, and 'Reason' is the message of the error.
+  virtual std::optional<bool> EvaluateTypeTrait(TypeTrait Kind,
+                                                ArrayRef<QualType> Types,
+                                                SourceLocation Loc,
+                                                std::string &Reason) = 0;
+
+  // Returns the transformed type 'T', or a null type if the transformation is
+  // ill-formed.
+  virtual QualType TransformType(UnaryTransformType::UTTKind Kind, QualType T,
+                                 SourceLocation Loc) = 0;
 };
 } // namespace clang
 
