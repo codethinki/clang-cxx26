@@ -21,14 +21,14 @@
 // declarators are reflection-transparent.
 
 // RUN: mkdir %t
-// RUN: %{cxx} %{compile_flags} -std=c++26 \
+// RUN: %{cxx} %{flags} %{compile_flags} -std=c++26 \
 // RUN:     -Wno-reserved-module-identifier -Wno-reserved-user-defined-literal \
 // RUN:     --precompile -o %t/std.pcm -c %{module-dir}/std.cppm
-// RUN: %{cxx} %{compile_flags} -std=c++26 \
+// RUN: %{cxx} %{flags} %{compile_flags} -std=c++26 \
 // RUN:     -Wno-reserved-module-identifier -Wno-reserved-user-defined-literal \
 // RUN:     -fmodule-file=std=%t/std.pcm --precompile -o %t/std.compat.pcm \
 // RUN:     -c %{module-dir}/std.compat.cppm
-// RUN: %{cxx} %{compile_flags} -std=c++26 -fsyntax-only \
+// RUN: %{cxx} %{flags} %{compile_flags} -std=c++26 -fsyntax-only \
 // RUN:     -fmodule-file=std=%t/std.pcm \
 // RUN:     -fmodule-file=std.compat=%t/std.compat.pcm \
 // RUN:     %s
