@@ -1934,15 +1934,19 @@ void MicrosoftCXXNameMangler::mangleTemplateArg(const TemplateDecl *TD,
     break;
   }
   case TemplateArgument::Template: {
-    const NamedDecl *ND =
-        TA.getAsTemplate().getAsTemplateDecl()->getTemplatedDecl();
-    if (const auto *TD = dyn_cast<TagDecl>(ND)) {
+    const TemplateDecl *Template = TA.getAsTemplate().getAsTemplateDecl();
+    const NamedDecl *ND = Template->getTemplatedDecl();
+    if (const auto *TD = dyn_cast_or_null<TagDecl>(ND)) {
       mangleType(TD);
-    } else if (isa<TypeAliasDecl>(ND)) {
-      Out << "$$Y";
-      mangleName(ND);
     } else {
-      llvm_unreachable("unexpected template template NamedDecl!");
+      // An alias template. MSVC has no mangling yet for the other templates
+      // that can be an argument, variable templates and concepts (P2841R7).
+      // The same encoding is unique: a name denotes one template in its scope.
+      assert((isa_and_nonnull<TypeAliasDecl, VarDecl>(ND) ||
+              isa<ConceptDecl, BuiltinTemplateDecl>(Template)) &&
+             "unexpected template template argument!");
+      Out << "$$Y";
+      mangleName(ND ? ND : Template);
     }
     break;
   }
