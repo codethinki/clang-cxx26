@@ -192,6 +192,11 @@ public:
   /// existing lambdas.
   bool ReplacingOriginal() { return false; }
 
+  /// Whether the result still belongs to an enclosing template, because only
+  /// the arguments of the inner template levels are substituted. This is the
+  /// case for the index of an expansion statement in a template.
+  bool RetainsOuterTemplateLevels() { return false; }
+
   /// Wether CXXConstructExpr can be skipped when they are implicit.
   /// They will be reconstructed when used if needed.
   /// This is useful when the user that cause rebuilding of the
@@ -16496,11 +16501,22 @@ TreeTransform<Derived>::TransformLambdaExpr(LambdaExpr *E) {
   // (A ClassTemplateSpecializationDecl is always a dependent context.)
   while (DC->isRequiresExprBody() || isa<ExpansionStmtDecl>(DC))
     DC = DC->getParent();
+  // A lambda in the body of an expansion statement depends on the index of that
+  // statement, unless the statement is being expanded.
+  auto IsInExpansionStmt = [](const DeclContext *DC) {
+    while (DC->isRequiresExprBody())
+      DC = DC->getParent();
+    return isa<ExpansionStmtDecl>(DC);
+  };
+  const bool StaysInExpansionStmt =
+      IsInExpansionStmt(getSema().CurContext) &&
+      IsInExpansionStmt(E->getLambdaClass()->getDeclContext());
   if ((getSema().isUnevaluatedContext() ||
        (getSema().isConstantEvaluatedContext() &&
         (!getSema().currentEvaluationContext().ManglingContextDecl ||
          !isa<VarDecl>(
              getSema().currentEvaluationContext().ManglingContextDecl)))) &&
+      !StaysInExpansionStmt && !getDerived().RetainsOuterTemplateLevels() &&
       !(dyn_cast_or_null<CXXRecordDecl>(DC->getParent()) &&
         cast<CXXRecordDecl>(DC->getParent())->isGenericLambda()) &&
       (DC->isFileContext() || !DC->getParent()->isDependentContext()))
