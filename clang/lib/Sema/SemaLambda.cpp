@@ -103,6 +103,7 @@ static inline UnsignedOrNone getStackIndexOfNearestEnclosingCaptureReadyLambda(
   const bool IsCapturingVariable = !IsCapturingThis;
 
   // Start with the current lambda at the top of the stack (highest index).
+  unsigned OutermostLambdaIndex = CurScopeIndex;
   DeclContext *EnclosingDC =
       cast<sema::LambdaScopeInfo>(FunctionScopes[CurScopeIndex])->CallOperator;
 
@@ -146,17 +147,19 @@ static inline UnsignedOrNone getStackIndexOfNearestEnclosingCaptureReadyLambda(
     EnclosingDC = ignoreExpansionStmts(
             getLambdaAwareParentOfDeclContext(EnclosingDC));
 
-    assert(CurScopeIndex);
-    --CurScopeIndex;
+    // The lambda is the outermost function scope if it appears in the contract
+    // of a function declarator: the function itself has no scope yet.
+    OutermostLambdaIndex = CurScopeIndex;
+    if (CurScopeIndex)
+      --CurScopeIndex;
   } while (!EnclosingDC->isTranslationUnit() &&
            EnclosingDC->isDependentContext() &&
            isLambdaCallOperator(EnclosingDC));
 
-  assert(CurScopeIndex < (FunctionScopes.size() - 1));
   // If the enclosingDC is not dependent, then the immediately nested lambda
-  // (one index above) is capture-ready.
+  // is capture-ready.
   if (!EnclosingDC->isDependentContext())
-    return CurScopeIndex + 1;
+    return OutermostLambdaIndex;
   return NoLambdaIsCaptureReady;
 }
 
@@ -1438,10 +1441,10 @@ void Sema::ActOnLambdaClosureQualifiers(LambdaIntroducer &Intro,
   DeclContext *Parent = LSI->Lambda->getParent();
   while (isa<ExpansionStmtDecl>(Parent))
     Parent = Parent->getParent();
-  
-  if (Intro.Default != LCD_None &&
-      !Parent->isFunctionOrMethod() &&
-      !getContractScopeForContext(Parent) &&
+
+  // The parent of the closure type skips linkage specifications.
+  if (Intro.Default != LCD_None && !Parent->isFunctionOrMethod() &&
+      !getContractScopeForContext(LSI->CallOperator->getLexicalDeclContext()) &&
       (getCurrentThisType().isNull() ||
        CheckCXXThisCapture(SourceLocation(), /*Explicit=*/true,
                            /*BuildAndDiagnose=*/false)))

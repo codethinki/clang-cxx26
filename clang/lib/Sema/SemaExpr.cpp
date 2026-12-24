@@ -19869,6 +19869,14 @@ MarkVarDeclODRUsed(ValueDecl *V, SourceLocation Loc, Sema &SemaRef,
 void Sema::MarkCaptureUsedInEnclosingContext(ValueDecl *Capture,
                                              SourceLocation Loc,
                                              unsigned CapturingScopeIndex) {
+  if (isa<ResultNameDecl>(Capture)) {
+    QualType CaptureType, DeclRefType;
+    tryCaptureVariable(Capture, Loc, TryCaptureKind::Implicit,
+                       /*EllipsisLoc=*/SourceLocation(),
+                       /*BuildAndDiagnose=*/true, CaptureType, DeclRefType,
+                       &CapturingScopeIndex);
+    return;
+  }
   MarkVarDeclODRUsed(Capture, Loc, *this, &CapturingScopeIndex);
 }
 
@@ -20433,6 +20441,14 @@ bool Sema::tryCaptureVariable(
   while (DC->isRequiresExprBody() || isa<ExpansionStmtDecl>(DC))
     DC = DC->getParent();
 
+  // A parameter that is used in the contract of its function declarator belongs
+  // to the translation unit until the function is declared. The contract is
+  // parsed in the context of that declaration.
+  DeclContext *ContractDC = getContextOfContractParameter(Var);
+  const bool IsContractPrototypeParameter = ContractDC != nullptr;
+  if (ContractDC)
+    VarDC = ContractDC;
+
   while (isa<ExpansionStmtDecl>(VarDC))
     VarDC = VarDC->getParent();
 
@@ -20446,9 +20462,6 @@ bool Sema::tryCaptureVariable(
   // Exception: Function parameters are not tied to the function's DeclContext
   // until we enter the function definition. Capturing them anyway would result
   // in an out-of-bounds error while traversing DC and its parents.
-  bool IsContractPrototypeParameter =
-      isa<ParmVarDecl>(Var) && !VarDC->isFunctionOrMethod() &&
-      getContractScopeForContext(VarDC);
   if (isa<ParmVarDecl>(Var) && !VarDC->isFunctionOrMethod() &&
       !IsContractPrototypeParameter)
     return true;
@@ -21453,15 +21466,20 @@ void Sema::CleanupVarDeclMarking() {
 
 static LambdaScopeInfo *getLambdaForPotentialCapture(Sema &SemaRef,
                                                      ValueDecl *Var) {
-  VarDecl *VD = Var->getPotentiallyDecomposedVarDecl();
-  if (!VD)
-    return nullptr;
+  if (!isa<ResultNameDecl>(Var)) {
+    VarDecl *VD = Var->getPotentiallyDecomposedVarDecl();
+    if (!VD)
+      return nullptr;
 
-  const bool RefersToEnclosingScope =
-      (SemaRef.CurContext != VD->getDeclContext() &&
-       VD->getDeclContext()->isFunctionOrMethod() && VD->hasLocalStorage());
-  if (!RefersToEnclosingScope)
-    return nullptr;
+    const DeclContext *DC = VD->getDeclContext();
+    const bool RefersToEnclosingScope =
+        (SemaRef.CurContext != DC &&
+         (DC->isFunctionOrMethod() ||
+          SemaRef.getContextOfContractParameter(VD)) &&
+         VD->hasLocalStorage());
+    if (!RefersToEnclosingScope)
+      return nullptr;
+  }
 
   LambdaScopeInfo *LSI =
       SemaRef.getCurLambda(/*IgnoreNonLambdaCapturingScope=*/true);
@@ -21486,8 +21504,10 @@ static void DoMarkPotentialCapture(Sema &SemaRef, SourceLocation Loc,
     //
     // FIXME: We can simplify this a lot after implementing P0588R1.
     assert(E && "Capture variable should be used in an expression.");
-    VarDecl *VD = Var->getPotentiallyDecomposedVarDecl();
-    if (!Var->getType()->isReferenceType() ||
+    VarDecl *VD = isa<ResultNameDecl>(Var)
+                      ? nullptr
+                      : Var->getPotentiallyDecomposedVarDecl();
+    if (!Var->getType()->isReferenceType() || !VD ||
         !VD->isUsableInConstantExpressions(SemaRef.Context) ||
         !isConstexprRepresentableInCurrentFunction(SemaRef, VD))
       LSI->addPotentialCapture(E->IgnoreParens());
@@ -21865,8 +21885,12 @@ MarkExprReferenced(Sema &SemaRef, SourceLocation Loc, Decl *D, Expr *E,
 
   if (auto *Result = dyn_cast<ResultNameDecl>(D)) {
     Result->setReferenced();
-    if (!Result->isInvalidDecl() &&
-        isOdrUseContext(SemaRef) == OdrUseContext::Used) {
+    if (Result->isInvalidDecl())
+      return;
+    OdrUseContext OdrUse = isOdrUseContext(SemaRef);
+    if (OdrUse == OdrUseContext::Dependent) {
+      DoMarkPotentialCapture(SemaRef, Loc, Result, E);
+    } else if (OdrUse == OdrUseContext::Used) {
       QualType CaptureType, DeclRefType;
       SemaRef.tryCaptureVariable(Result, Loc, TryCaptureKind::Implicit,
                                 SourceLocation(), true, CaptureType,
