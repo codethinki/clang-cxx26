@@ -7842,14 +7842,11 @@ static void CheckIfAnyEnclosingLambdasMustCaptureAnyPotentialCaptures(
     //     (void) +x + a;
     //   };
     // }
-#if 1
-    if (auto *DRE = dyn_cast<DeclRefExpr>(VarExpr))
-      if (DRE->isInContractContext())
-        return;
-#endif
-
-    VarDecl *UnderlyingVar = Var->getPotentiallyDecomposedVarDecl();
-    if (!UnderlyingVar)
+    // A result name is no variable, and its value is never a constant here.
+    const bool IsResultName = isa<ResultNameDecl>(Var);
+    VarDecl *UnderlyingVar =
+        IsResultName ? nullptr : Var->getPotentiallyDecomposedVarDecl();
+    if (!UnderlyingVar && !IsResultName)
       return;
 
     if (CurrentLSI->isVariableExprMarkedAsNonODRUsed(VarExpr) &&
@@ -7862,7 +7859,8 @@ static void CheckIfAnyEnclosingLambdasMustCaptureAnyPotentialCaptures(
         return;
       if (CurrentLSI->ImpCaptureStyle == CapturingScopeInfo::ImpCap_None)
         return;
-      if (UnderlyingVar->isUsableInConstantExpressions(S.Context))
+      if (UnderlyingVar &&
+          UnderlyingVar->isUsableInConstantExpressions(S.Context))
         return;
 
       QualType CaptureType, DeclRefType;
@@ -7880,6 +7878,7 @@ static void CheckIfAnyEnclosingLambdasMustCaptureAnyPotentialCaptures(
                 S.FunctionScopes, Var, S))
       S.MarkCaptureUsedInEnclosingContext(Var, VarExpr->getExprLoc(), *Index);
     const bool IsVarNeverAConstantExpression =
+        !UnderlyingVar ||
         VariableCanNeverBeAConstantExpression(UnderlyingVar, S.Context);
     if (!IsFullExprInstantiationDependent || IsVarNeverAConstantExpression) {
       // This full expression is not instantiation dependent or the variable

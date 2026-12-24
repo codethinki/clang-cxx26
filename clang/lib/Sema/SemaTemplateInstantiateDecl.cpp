@@ -7236,6 +7236,13 @@ NamedDecl *Sema::FindInstantiatedDecl(SourceLocation Loc, NamedDecl *D,
         TTPT && TTPT->getDepth() < TemplateArgs.getNumRetainedOuterLevels())
       return D;
   }
+  // A generic lambda in a postcondition can name the result of a function that
+  // is not being instantiated.
+  if (isa<ResultNameDecl>(D) && !ParentDependsOnArgs &&
+      !cast<ResultNameDecl>(D)->getType()->isInstantiationDependentType() &&
+      !(CurrentInstantiationScope &&
+        CurrentInstantiationScope->getInstantiationOfIfExists(D)))
+    return D;
   if (isa<ParmVarDecl>(D) || isa<NonTypeTemplateParmDecl>(D) ||
       isa<ResultNameDecl>(D) || isa<TemplateTypeParmDecl>(D) ||
       isa<TemplateTemplateParmDecl>(D) ||

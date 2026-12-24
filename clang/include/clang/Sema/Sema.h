@@ -7195,6 +7195,11 @@ public:
 
   bool isContractAssertionContext() const;
 
+  /// If \p VD is a parameter of a function declarator whose contract is being
+  /// parsed, return the context in which the contract is parsed. The parameter
+  /// does not belong to its function yet.
+  DeclContext *getContextOfContractParameter(const ValueDecl *VD) const;
+
   struct ContractScopeRecord {
     // The index of this entry within the ContractScopeStack.
     unsigned Index;

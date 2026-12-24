@@ -1159,6 +1159,19 @@ void Sema::ActOnContractsOnFinishFunctionBody(FunctionDecl *Def) {
     diagnoseParamTypes(*this, Def, Def->getContracts());
 }
 
+DeclContext *Sema::getContextOfContractParameter(const ValueDecl *VD) const {
+  if (!isa<ParmVarDecl>(VD) || VD->getDeclContext()->isFunctionOrMethod())
+    return nullptr;
+  for (const ContractScopeRecord &CSR : llvm::reverse(getContractScopes())) {
+    if (CSR.ScopeOffset != CSO_ParentContext)
+      continue;
+    DeclContext *DC = CSR.ContextAtPush->getRedeclContext();
+    if (DC->Encloses(CurContext))
+      return DC;
+  }
+  return nullptr;
+}
+
 bool Sema::isUsageAcrossContract(const ValueDecl *VD) {
   // There's no contract scope anywhere above us.
   if (!getCurrentContractEntry())
