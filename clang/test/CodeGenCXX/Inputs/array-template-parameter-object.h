@@ -4,7 +4,7 @@
 #define ARRAY_TEMPLATE_PARAMETER_OBJECT_H
 using info = decltype(^^int);
 using size_t = decltype(sizeof(0));
-// Keep these IDs synchronized with libcxx/include/meta's detail enum.
+// Keep these IDs synchronized with the enum in libcxx/include/__meta/core.h.
 template <class T>
 consteval info array_object(const size_t* dims, size_t rank, const T* data,
                            size_t count) {

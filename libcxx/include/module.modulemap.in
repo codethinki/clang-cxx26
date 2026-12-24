@@ -3507,6 +3507,8 @@ module std [system] {
   }
 
   module meta {
+    module core { header "__meta/core.h" }
+
     header "meta"
     export *
     export std.concepts.constructible
