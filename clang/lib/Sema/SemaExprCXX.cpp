@@ -7809,12 +7809,14 @@ static void CheckIfAnyEnclosingLambdasMustCaptureAnyPotentialCaptures(
   assert(!S.isUnevaluatedContext());
   assert(S.CurContext->isDependentContext());
   DeclContext *DC = S.CurContext;
-  while (isa_and_nonnull<CapturedDecl>(DC))
+  while (isa_and_nonnull<CapturedDecl>(DC) ||
+         isa_and_nonnull<ExpansionStmtDecl>(DC))
     DC = DC->getParent();
   // Expansion statements can leave the current lambda scope on the
-  // FunctionScopes stack while CurContext refers to the enclosing expansion
-  // context. In that case the potential-capture walk below is not valid: it
-  // assumes that the lambda call operator and CurContext are synchronized.
+  // FunctionScopes stack while CurContext refers to an expansion statement that
+  // encloses the lambda. In that case the potential-capture walk below is not
+  // valid: it assumes that the lambda call operator and CurContext are
+  // synchronized.
   if (CurrentLSI->AfterParameterList && CurrentLSI->CallOperator != DC)
     return;
 #ifndef NDEBUG
@@ -8008,8 +8010,7 @@ ExprResult Sema::ActOnFinishFullExpr(Expr *FE, SourceLocation CC,
   while (isa_and_nonnull<CapturedDecl>(DC) || isa_and_nonnull<ExpansionStmtDecl>(DC))
     DC = DC->getParent();
   const bool IsInLambdaDeclContext = isLambdaCallOperator(DC);
-  if (IsInLambdaDeclContext && CurrentLSI && !FullExpr.isInvalid() &&
-      !IsSynthesizingExpansionStmt) {
+  if (IsInLambdaDeclContext && CurrentLSI && !FullExpr.isInvalid()) {
     const ExpressionEvaluationContextRecord &Rec = currentEvaluationContext();
     const bool IsSameCaptureContext = Rec.PotentialCaptureContext == CurrentLSI;
     const unsigned FirstVariableCapture =
