@@ -227,6 +227,14 @@ void Parser::ParseContractSpecifierSequence(Declarator &DeclarationInfo,
       Actions.ShouldEnterDeclaratorScope(getCurScope(), ContractSS))
     ContractDeclScopeObj.EnterDeclaratorScope();
 
+  // The contract is part of an abbreviated function template. As for its body,
+  // the template parameter list is only counted here if it is not written.
+  TemplateParameterDepthRAII CurTemplateDepthTracker(TemplateParameterDepth);
+  if (const TemplateParameterList *Invented =
+          DeclarationInfo.getInventedTemplateParameterList();
+      EnterScope && Invented && Invented->getParam(0)->isImplicit())
+    CurTemplateDepthTracker.addDepth(1);
+
   std::optional<ParseScope> ParserScope;
 
   std::optional<Sema::CXXThisScopeRAII> ThisScope;
