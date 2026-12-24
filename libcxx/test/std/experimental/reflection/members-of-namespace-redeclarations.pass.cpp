@@ -84,4 +84,52 @@ consteval int count(std::meta::info ns, std::string_view name) {
 }
 static_assert(count(^^N::I, "Friended") == 1);
 
+// A function is one member, however many blocks of the namespace declare it.
+namespace functions {
+int two_blocks();
+int three_blocks(int);
+int same_block();
+int same_block() { return 1; }
+int overloaded(int);
+int outside();
+void declares_locally();
+extern "C" int c_function();
+} // namespace functions
+namespace functions {
+int two_blocks() { return 1; }
+int three_blocks(int);
+int overloaded(char);
+void declares_locally() {
+  extern int local_first();
+  extern int local_first_variable;
+}
+extern "C" int c_function();
+} // namespace functions
+namespace functions {
+int three_blocks(int) { return 1; }
+int local_first() { return 1; }
+int local_first_variable = 1;
+} // namespace functions
+int functions::outside() { return 1; }
+
+static_assert(count(^^functions, "two_blocks") == 1);
+static_assert(count(^^functions, "three_blocks") == 1);
+static_assert(count(^^functions, "same_block") == 1);
+static_assert(count(^^functions, "overloaded") == 2);
+static_assert(count(^^functions, "outside") == 1);
+static_assert(count(^^functions, "declares_locally") == 1);
+static_assert(count(^^functions, "c_function") == 1);
+static_assert(count(^^functions, "local_first") == 1);
+static_assert(count(^^functions, "local_first_variable") == 1);
+
+consteval bool lists(std::meta::info ns, std::meta::info entity) {
+  for (auto m : std::meta::members_of(ns, std::meta::access_context::unchecked()))
+    if (m == entity)
+      return true;
+  return false;
+}
+static_assert(lists(^^functions, ^^functions::two_blocks));
+static_assert(lists(^^functions, ^^functions::three_blocks));
+static_assert(lists(^^functions, ^^functions::outside));
+
 int main(int, char**) { return 0; }
