@@ -89,6 +89,15 @@ constexpr bool test() {
         std::views::as_const(std::vector<int>(values, values + 3));
     static_assert(std::same_as<std::ranges::range_reference_t<decltype(owning)>, const int&>);
     assert(std::ranges::equal(owning, values));
+
+    int sum = 0;
+    for (const int& i : std::vector<int>(values, values + 3) | std::views::as_const)
+      sum += i;
+    assert(sum == 6);
+
+    // A constant rvalue container cannot be moved into a view.
+    static_assert(!std::invocable<decltype(std::views::as_const), const std::vector<int>>);
+    static_assert(!std::invocable<decltype(std::views::as_const), const std::vector<int>&&>);
   }
 
   // The elements of these views already are constant.
