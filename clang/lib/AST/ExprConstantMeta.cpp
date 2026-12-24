@@ -849,7 +849,7 @@ static bool extent(APValue &Result, ASTContext &C, MetaActions &Meta,
 // Metafunction table
 //
 // Order of entries MUST be kept in sync with order of declarations in the
-//   <meta>
+//   <__meta/core.h>
 // header file.
 // -----------------------------------------------------------------------------
 
