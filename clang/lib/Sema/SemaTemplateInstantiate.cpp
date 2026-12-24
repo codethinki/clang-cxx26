@@ -1330,6 +1330,10 @@ namespace {
       return EvaluateConstraints;
     }
 
+    bool RetainsOuterTemplateLevels() {
+      return TemplateArgs.getNumRetainedOuterLevels() != 0;
+    }
+
     inline static struct ForParameterMappingSubstitution_t {
     } ForParameterMappingSubstitution;
 
