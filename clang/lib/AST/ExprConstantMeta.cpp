@@ -1415,17 +1415,23 @@ static bool ensureDeclared(ASTContext &C, QualType QT, SourceLocation SpecLoc) {
   return true;
 }
 
-/// The declaration through which an entity is a member ([meta.reflection.member.queries]:
-/// a friend declaration is not members-of-eligible): the canonical declaration, or
-/// the earliest declaration that is not a friend declaration when the first
-/// declaration of the entity is a friend declaration ('friend class thread;').
+/// The declaration through which an entity is a member
+/// ([meta.reflection.member.queries]: a friend declaration is not
+/// members-of-eligible): the canonical declaration, or the earliest declaration
+/// that is neither a friend declaration nor at block scope when the first
+/// declaration of the entity is a friend declaration ('friend class thread;')
+/// or at block scope ('void f() { void g(); }').
 static const Decl *membersOfDeclaration(const Decl *D) {
+  auto IsEligible = [](const Decl *I) {
+    return I->getFriendObjectKind() == Decl::FOK_None &&
+           !I->isLocalExternDecl();
+  };
   const Decl *Canonical = D->getCanonicalDecl();
-  if (Canonical->getFriendObjectKind() == Decl::FOK_None)
+  if (IsEligible(Canonical))
     return Canonical;
   const Decl *Earliest = nullptr;
   for (const Decl *I = D->getMostRecentDecl(); I; I = I->getPreviousDecl())
-    if (I->getFriendObjectKind() == Decl::FOK_None)
+    if (IsEligible(I))
       Earliest = I;
   return Earliest ? Earliest : Canonical;
 }
@@ -1471,6 +1477,10 @@ static bool isReflectableDecl(MetaActions &Meta, ASTContext &C, Decl *D) {
       return false;
 
   if (auto *FD = dyn_cast<FunctionDecl>(D)) {
+    // One reflection for the function, not one for each block of the namespace
+    // that declares it.
+    if (membersOfDeclaration(D) != D)
+      return false;
     for (auto *R = FD->getMostRecentDecl(); R; R = R->getPreviousDecl()) {
       if (!R->getReturnType()->isUndeducedType() &&
           Meta.HasSatisfiedConstraints(R))
