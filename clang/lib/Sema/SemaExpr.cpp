@@ -20457,15 +20457,6 @@ bool Sema::tryCaptureVariable(
   if (VD) {
     if (VD->isInitCapture())
       VarDC = VarDC->getParent();
-    // Constexpr expansion variables (including reflections) don't need to be
-    // captured during synthesis - they're compile-time constants specific to
-    // each expansion iteration. Return early to avoid capture analysis. A value
-    // holding addresses of automatic objects is only a constant in the function
-    // of these objects, so a nested lambda has to capture it (P2686R5).
-    if (VD->isConstexpr() && VD->isUsableInConstantExpressions(Context) &&
-        IsSynthesizingExpansionStmt &&
-        isConstexprRepresentableInCurrentFunction(*this, VD))
-      return true;
   } else {
     if (isa<BindingDecl>(Var))
       VD = Var->getPotentiallyDecomposedVarDecl();
@@ -20520,7 +20511,6 @@ bool Sema::tryCaptureVariable(
   bool Nested = false;
   bool Explicit = (Kind != TryCaptureKind::Implicit);
   unsigned FunctionScopesIndex = MaxFunctionScopesIndex;
-  bool TraversedExpansionStmt = false;
 
   // Expansion statements do not introduce a capturing scope. Compute the
   // context with them removed once, so that the comparison against the lambda
@@ -20583,7 +20573,6 @@ bool Sema::tryCaptureVariable(
     // Expansion statements are DeclContexts but don't have FunctionScopeInfo
     // entries. Just traverse through them.
     if (isa<ExpansionStmtDecl>(DC)) {
-      TraversedExpansionStmt = true;
       DC = ParentDC;
       continue;
     }
@@ -20719,13 +20708,11 @@ bool Sema::tryCaptureVariable(
         FunctionScopesIndex = MaxFunctionScopesIndex - 1;
         break;
       }
-      // Only skip capture for constexpr variables usable in constant expressions.
-      // This includes expansion variables (scalars and reflections) but we need to
-      // be careful not to include regular constexpr struct variables.
-      // During expansion synthesis or when we've traversed an expansion statement,
-      // allow skipping capture. Otherwise, require the variable to have scalar or
-      // consteval-only type (not regular structs).
-      bool InExpansionStmt = IsSynthesizingExpansionStmt || TraversedExpansionStmt;
+      // Only skip capture for constexpr variables usable in constant
+      // expressions. This includes expansion variables (scalars and
+      // reflections) but we need to be careful not to include regular constexpr
+      // struct variables: require the variable to have scalar or consteval-only
+      // type.
       if (VD && VD->isConstexpr() && VD->isUsableInConstantExpressions(Context)) {
         // A value holding addresses of automatic objects is not
         // constexpr-representable in the nested function, so the variable is
@@ -20733,10 +20720,9 @@ bool Sema::tryCaptureVariable(
         const APValue *VDValue = VD->getEvaluatedValue();
         bool HoldsAutomaticAddress = getLangOpts().CPlusPlus26 && VDValue &&
                                      VDValue->containsAutomaticObject();
-        bool AllowSkipCapture = !HoldsAutomaticAddress &&
-                                (InExpansionStmt ||
-                                 Var->getType()->isScalarType() ||
-                                 Var->getType()->isConstevalOnly());
+        bool AllowSkipCapture =
+            !HoldsAutomaticAddress && (Var->getType()->isScalarType() ||
+                                       Var->getType()->isConstevalOnly());
         if (AllowSkipCapture) {
           // Constexpr expansion variables (or other compile-time constants)
           // don't need to be captured.
@@ -21731,8 +21717,10 @@ static void DoMarkVarDeclReferenced(
 
   case OdrUseContext::Used: {
     // If we might later find that this expression isn't actually an odr-use,
-    // delay the marking. But during expansion statement synthesis, we need
-    // immediate capture so lambda closures are properly constructed.
+    // delay the marking. During expansion statement synthesis, only a variable
+    // usable in constant expressions is delayed: naming it is often not an
+    // odr-use, and capturing it then would be wrong. Everything else is
+    // captured immediately, so lambda closures are properly constructed.
     LambdaScopeInfo *PotentialCaptureLSI =
         getLambdaForPotentialCapture(SemaRef, Var);
     // A local variable of an enclosing function named by a local class cannot
@@ -21742,22 +21730,20 @@ static void DoMarkVarDeclReferenced(
         E && Var->hasLocalStorage() && !PotentialCaptureLSI &&
         inLocalClassMember(SemaRef.CurContext) &&
         Var->getDeclContext() != SemaRef.CurContext;
-    if (E &&
-        (Var->isUsableInConstantExpressions(SemaRef.Context) ||
-         UsedByLocalClass || DelayInstantiation ||
-         (!Var->getType()->isReferenceType() && PotentialCaptureLSI &&
-          PotentialCaptureLSI == SemaRef.getCurLambda() &&
-          PotentialCaptureLSI->AfterParameterList &&
-          PotentialCaptureLSI->ImpCaptureStyle ==
-              CapturingScopeInfo::ImpCap_None &&
-          !PotentialCaptureLSI->isCaptured(Var))) &&
-        !SemaRef.isSynthesizingExpansionStmt()) {
+    if (E && (Var->isUsableInConstantExpressions(SemaRef.Context) ||
+              (!SemaRef.isSynthesizingExpansionStmt() &&
+               (UsedByLocalClass || DelayInstantiation ||
+                (!Var->getType()->isReferenceType() && PotentialCaptureLSI &&
+                 PotentialCaptureLSI == SemaRef.getCurLambda() &&
+                 PotentialCaptureLSI->AfterParameterList &&
+                 PotentialCaptureLSI->ImpCaptureStyle ==
+                     CapturingScopeInfo::ImpCap_None &&
+                 !PotentialCaptureLSI->isCaptured(Var)))))) {
       SemaRef.MaybeODRUseExprs.insert(E);
       if (DelayInstantiation && NeedDefinition && isTemplateInstantiation(TSK))
         SemaRef.MaybeODRUseVarInstantiations[E] = {Var, Loc};
-    }
-    else if (SemaRef.isSynthesizingExpansionStmt() &&
-             isDeclaredInExpansionStmtDecl(Var))
+    } else if (SemaRef.isSynthesizingExpansionStmt() &&
+               isDeclaredInExpansionStmtDecl(Var))
       Var->markUsed(SemaRef.Context);
     else
       MarkVarDeclODRUsed(Var, Loc, SemaRef);
@@ -21770,11 +21756,14 @@ static void DoMarkVarDeclReferenced(
     // FIXME: Do we also need to do this inside dependent typeid expressions
     // (which are modeled as unevaluated at this point)?
     // During expansion statement synthesis, we need immediate capture so
-    // lambda closures are properly constructed.
+    // lambda closures are properly constructed, except for a variable usable in
+    // constant expressions that a lambda might have to capture, as above.
     if (SemaRef.isSynthesizingExpansionStmt() &&
         isDeclaredInExpansionStmtDecl(Var))
       Var->markUsed(SemaRef.Context);
-    else if (SemaRef.isSynthesizingExpansionStmt())
+    else if (SemaRef.isSynthesizingExpansionStmt() &&
+             (!Var->isUsableInConstantExpressions(SemaRef.Context) ||
+              !getLambdaForPotentialCapture(SemaRef, Var)))
       MarkVarDeclODRUsed(Var, Loc, SemaRef);
     else
       DoMarkPotentialCapture(SemaRef, Loc, Var, E);
