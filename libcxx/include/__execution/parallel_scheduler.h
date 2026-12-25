@@ -222,7 +222,6 @@ private:
 // Dispatch through the bound backend, keeping it alive through operation completion.
 template <class _Rcvr>
 class __parallel_opstate final : public execution::parallel_scheduler_replacement::receiver_proxy {
-  using _StopToken _LIBCPP_NODEBUG = decltype(std::get_stop_token(execution::get_env(std::declval<_Rcvr&>())));
 
 public:
   using operation_state_concept = operation_state_tag;
@@ -258,14 +257,8 @@ private:
   // receiver was never completed unless hardening was enabled).
   [[noreturn]] _LIBCPP_HIDE_FROM_ABI_VIRTUAL void set_error(std::exception_ptr) noexcept override { std::terminate(); }
 
-  _LIBCPP_HIDE_FROM_ABI_VIRTUAL bool
-  __query_env(const type_info& __query_type, const type_info& __result_type, const void*, void* __result_storage)
-      const noexcept override {
-    if (__query_type == typeid(get_stop_token_t) && __result_type == typeid(_StopToken)) {
-      ::new (__result_storage) _StopToken(std::get_stop_token(execution::get_env(__rcvr_)));
-      return true;
-    }
-    return false;
+  _LIBCPP_HIDE_FROM_ABI_VIRTUAL optional<inplace_stop_token> __get_stop_token() const noexcept override {
+    return this->__get_stop_token_of(__rcvr_);
   }
 
   shared_ptr<parallel_scheduler_replacement::parallel_scheduler_backend> __backend_;

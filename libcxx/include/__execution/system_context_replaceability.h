@@ -11,19 +11,23 @@
 
 #include <__config>
 #include <__exception/exception_ptr.h>
+#include <__execution/get_env.h>
+#include <__execution/get_stop_token.h>
 #include <__execution/movable_value.h>
 #include <__memory/shared_ptr.h>
+#include <__stop_token/inplace_stop_token.h>
 #include <__type_traits/decay.h>
 #include <__type_traits/is_array.h>
 #include <__type_traits/is_const.h>
 #include <__type_traits/is_object.h>
+#include <__type_traits/is_same.h>
 #include <__type_traits/is_volatile.h>
+#include <__type_traits/remove_cvref.h>
 #include <__utility/move.h>
 #include <cstddef>
 #include <new>
 #include <optional>
 #include <span>
-#include <typeinfo>
 
 #if !defined(_LIBCPP_HAS_NO_PRAGMA_SYSTEM_HEADER)
 #  pragma GCC system_header
@@ -60,34 +64,32 @@ public:
   virtual void set_error(std::exception_ptr) noexcept = 0;
   virtual void set_stopped() noexcept                 = 0;
 
-  // The paper leaves try_query's underlying dispatch exposition-only ("_query-env_"); this is
-  // this fork's concrete shape for it. Only one case is paper-mandated:
-  // try_query<inplace_stop_token, get_stop_token_t>(get_stop_token_t{}) must return a populated
-  // optional when the real receiver's environment answers get_stop_token with an
-  // inplace_stop_token -- see the frontend's __receiver_proxy_impl in
-  // <__execution/system_context_default_backend.h> for the one case this fork implements.
+  // Which queries besides the mandated one get an answer is unspecified: this
+  // is the only one. So no type has to be compared at run time, and it works
+  // without RTTI.
   template <class _ResultTp, __class_type _Query>
-  _LIBCPP_HIDE_FROM_ABI optional<_ResultTp> try_query(_Query __q) const noexcept {
+  _LIBCPP_HIDE_FROM_ABI optional<_ResultTp> try_query(_Query) const noexcept {
     static_assert(is_object_v<_ResultTp> && !is_array_v<_ResultTp> && !is_const_v<_ResultTp> && !is_volatile_v<_ResultTp>,
                   "Mandates: P is a cv-unqualified non-array object type.");
-    alignas(_ResultTp) unsigned char __storage[sizeof(_ResultTp)];
-    if (__query_env(typeid(_Query), typeid(_ResultTp), std::addressof(__q), static_cast<void*>(__storage))) {
-      _ResultTp* __p = std::launder(reinterpret_cast<_ResultTp*>(__storage));
-      optional<_ResultTp> __result(std::in_place, std::move(*__p));
-      __p->~_ResultTp();
-      return __result;
-    }
-    return nullopt;
+    if constexpr (is_same_v<_Query, get_stop_token_t> && is_same_v<_ResultTp, inplace_stop_token>)
+      return __get_stop_token();
+    else
+      return nullopt;
   }
 
 protected:
-  // Exposition-only "_query-env_" in the paper. __query is a pointer to a live _Query object
-  // (as passed to try_query); on a match, placement-construct a _ResultTp into __result_storage and return true.
-  _LIBCPP_HIDE_FROM_ABI_VIRTUAL virtual bool
-  __query_env(const type_info& __query_type,
-              const type_info& __result_type,
-              const void* __query,
-              void* __result_storage) const noexcept = 0;
+  // Exposition-only "_query-env_" in the paper: the stop token of the receiver's environment, if it is an
+  // inplace_stop_token.
+  _LIBCPP_HIDE_FROM_ABI_VIRTUAL virtual optional<inplace_stop_token> __get_stop_token() const noexcept = 0;
+
+  template <class _Rcvr>
+  _LIBCPP_HIDE_FROM_ABI static optional<inplace_stop_token> __get_stop_token_of(const _Rcvr& __rcvr) noexcept {
+    if constexpr (is_same_v<remove_cvref_t<decltype(std::get_stop_token(execution::get_env(__rcvr)))>,
+                            inplace_stop_token>)
+      return std::get_stop_token(execution::get_env(__rcvr));
+    else
+      return nullopt;
+  }
 };
 _LIBCPP_DIAGNOSTIC_POP
 

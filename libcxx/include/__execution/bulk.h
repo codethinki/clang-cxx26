@@ -320,7 +320,6 @@ private:
 // items when p, for a single item otherwise; that single execute call then runs the whole range sequentially.
 template <bool _Chunked, bool _Par, class _Shape, class _Func, class _Rcvr, class... _Args>
 class __bulk_backend_job final : public parallel_scheduler_replacement::bulk_item_receiver_proxy {
-  using _StopToken _LIBCPP_NODEBUG = decltype(std::get_stop_token(execution::get_env(std::declval<_Rcvr&>())));
 
 public:
   template <class... _UArgs>
@@ -411,14 +410,8 @@ private:
     delete this;
   }
 
-  _LIBCPP_HIDE_FROM_ABI_VIRTUAL bool
-  __query_env(const type_info& __query_type, const type_info& __result_type, const void*, void* __result_storage)
-      const noexcept override {
-    if (__query_type == typeid(get_stop_token_t) && __result_type == typeid(_StopToken)) {
-      ::new (__result_storage) _StopToken(std::get_stop_token(execution::get_env(__rcvr_)));
-      return true;
-    }
-    return false;
+  _LIBCPP_HIDE_FROM_ABI_VIRTUAL optional<inplace_stop_token> __get_stop_token() const noexcept override {
+    return this->__get_stop_token_of(__rcvr_);
   }
 
   _Func __f_;
