@@ -13,6 +13,8 @@
 #include <execution>
 #include <cassert>
 #include <memory>
+#include <optional>
+#include <stop_token>
 
 namespace ex   = std::execution;
 namespace repl = ex::parallel_scheduler_replacement;
@@ -42,9 +44,7 @@ struct proxy : repl::receiver_proxy {
   void set_value() noexcept override {}
   void set_stopped() noexcept override {}
   void set_error(std::exception_ptr) noexcept override {}
-  bool __query_env(const std::type_info&, const std::type_info&, const void*, void*) const noexcept override {
-    return false;
-  }
+  std::optional<std::inplace_stop_token> __get_stop_token() const noexcept override { return std::nullopt; }
 };
 int main(int, char**) {
   // [exec.parschedrepl.recvproxy]: "template<class P, class-type Query>

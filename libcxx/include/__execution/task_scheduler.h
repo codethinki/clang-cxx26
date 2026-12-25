@@ -28,6 +28,7 @@
 #include <__execution/scheduler.h>
 #include <__execution/sender.h>
 #include <__execution/system_context_replaceability.h>
+#include <__memory/addressof.h>
 #include <__memory/allocator.h>
 #include <__memory/allocator_traits.h>
 #include <__stop_token/stoppable_token.h>
@@ -167,11 +168,36 @@ private:
   unique_ptr<__task_scheduler_opstate_base> __op_;
 };
 
+// The type of the wrapped scheduler. A shared library can have an address of its own for the same type, so the
+// type_info counts too, if there is one.
+template <class>
+inline char __task_scheduler_type_id = 0;
+
+struct __task_scheduler_type {
+  const void* __id_;
+  const type_info* __info_;
+
+  template <class _Sch>
+  _LIBCPP_HIDE_FROM_ABI static __task_scheduler_type __of() noexcept {
+#  if _LIBCPP_HAS_RTTI
+    return {std::addressof(__task_scheduler_type_id<_Sch>), std::addressof(typeid(_Sch))};
+#  else
+    return {std::addressof(__task_scheduler_type_id<_Sch>), nullptr};
+#  endif
+  }
+
+  _LIBCPP_HIDE_FROM_ABI friend bool
+  operator==(const __task_scheduler_type& __x, const __task_scheduler_type& __y) noexcept {
+    return __x.__id_ == __y.__id_ || (__x.__info_ && __y.__info_ && *__x.__info_ == *__y.__info_);
+  }
+};
+
 struct __task_scheduler_concept {
   _LIBCPP_HIDE_FROM_ABI_VIRTUAL virtual ~__task_scheduler_concept()                                    = default;
   _LIBCPP_HIDE_FROM_ABI_VIRTUAL virtual unique_ptr<__task_scheduler_opstate_base>
       __connect(unique_ptr<__task_scheduler_rcvr_base>) const                                           = 0;
   _LIBCPP_HIDE_FROM_ABI_VIRTUAL virtual bool __equals(const __task_scheduler_concept&) const noexcept   = 0;
+  _LIBCPP_HIDE_FROM_ABI_VIRTUAL virtual __task_scheduler_type __type() const noexcept                   = 0;
   _LIBCPP_HIDE_FROM_ABI_VIRTUAL virtual forward_progress_guarantee __fwd_progress() const noexcept      = 0;
   _LIBCPP_HIDE_FROM_ABI_VIRTUAL virtual shared_ptr<parallel_scheduler_replacement::parallel_scheduler_backend>
   __bulk_backend() const = 0;
@@ -214,8 +240,11 @@ struct __task_scheduler_model final : __task_scheduler_concept {
   }
 
   _LIBCPP_HIDE_FROM_ABI_VIRTUAL bool __equals(const __task_scheduler_concept& __other) const noexcept override {
-    auto* __p = dynamic_cast<const __task_scheduler_model*>(&__other);
-    return __p != nullptr && __sch_ == __p->__sch_;
+    return __other.__type() == __type() && __sch_ == static_cast<const __task_scheduler_model&>(__other).__sch_;
+  }
+
+  _LIBCPP_HIDE_FROM_ABI_VIRTUAL __task_scheduler_type __type() const noexcept override {
+    return __task_scheduler_type::__of<_Sch>();
   }
 
   _LIBCPP_HIDE_FROM_ABI_VIRTUAL forward_progress_guarantee __fwd_progress() const noexcept override {
@@ -294,8 +323,8 @@ public:
   template <scheduler _Sch>
     requires (!same_as<task_scheduler, _Sch>)
   _LIBCPP_HIDE_FROM_ABI friend bool operator==(const task_scheduler& __lhs, const _Sch& __rhs) noexcept {
-    auto* __p = dynamic_cast<const __task_scheduler_model<_Sch>*>(__lhs.__holder_.get());
-    return __p != nullptr && __p->__sch_ == __rhs;
+    return __lhs.__holder_->__type() == __task_scheduler_type::__of<_Sch>() &&
+           static_cast<const __task_scheduler_model<_Sch>&>(*__lhs.__holder_).__sch_ == __rhs;
   }
 
   _LIBCPP_HIDE_FROM_ABI __task_scheduler_sender schedule() const noexcept { return __task_scheduler_sender(__holder_); }

@@ -28,7 +28,9 @@
 #include <chrono>
 #include <execution>
 #include <mutex>
+#include <optional>
 #include <set>
+#include <stop_token>
 #include <thread>
 #include <vector>
 
@@ -83,8 +85,8 @@ public:
   }
 
 protected:
-  bool __query_env(const std::type_info&, const std::type_info&, const void*, void*) const noexcept override {
-    return false; // this test never checks for a stop request
+  std::optional<std::inplace_stop_token> __get_stop_token() const noexcept override {
+    return std::nullopt; // this test never checks for a stop request
   }
 
 private:
@@ -103,9 +105,7 @@ public:
   std::atomic<bool> value_called_ = false;
 
 protected:
-  bool __query_env(const std::type_info&, const std::type_info&, const void*, void*) const noexcept override {
-    return false;
-  }
+  std::optional<std::inplace_stop_token> __get_stop_token() const noexcept override { return std::nullopt; }
 };
 
 void wait_until(bool (*pred)(void*), void* ctx) {
