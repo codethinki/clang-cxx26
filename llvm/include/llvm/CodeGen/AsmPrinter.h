@@ -581,6 +581,10 @@ public:
   /// Emit the stack maps.
   void emitStackMaps();
 
+  /// Emit the linker options that request the library of compiler-rt, if the
+  /// module uses one of its functions.
+  void emitCompilerRTLinkerOptions(const Module &M);
+
   //===------------------------------------------------------------------===//
   // Overridable Hooks
   //===------------------------------------------------------------------===//

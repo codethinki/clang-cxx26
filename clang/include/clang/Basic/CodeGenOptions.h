@@ -318,6 +318,10 @@ public:
   /// A list of dependent libraries.
   std::vector<std::string> DependentLibraries;
 
+  /// The builtins library of compiler-rt, which the object file requests from
+  /// the linker if it uses one of its functions.
+  std::string CompilerRTBuiltins;
+
   /// A list of linker options to embed in the object file.
   std::vector<std::string> LinkerOptions;
 

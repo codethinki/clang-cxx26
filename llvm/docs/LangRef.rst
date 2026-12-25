@@ -9017,6 +9017,11 @@ Each individual option is required to be either a valid option for the target's
 linker, or an option that is reserved by the target-specific assembly writer or
 object file emitter. No other aspect of these options is defined by the IR.
 
+On COFF targets the options in ``!llvm.compiler_rt.linker.options`` have the
+same form. They are only emitted if the object file uses a function of
+compiler-rt that the code generator or the frontend calls on its own, such as
+``__divti3``.
+
 Dependent Libs Named Metadata
 =============================
 

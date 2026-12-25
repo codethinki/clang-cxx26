@@ -370,6 +370,25 @@ static void addDashXForInput(const ArgList &Args, const InputInfo &Input,
   }
 }
 
+// Neither the C runtime of MSVC nor the Windows SDK has the functions that
+// Clang calls for a 128-bit division, a conversion of _Float16 and similar.
+static void addCompilerRTBuiltins(const ToolChain &TC, const Driver &D,
+                                  const ArgList &Args, ArgStringList &CmdArgs) {
+  if (!TC.getTriple().isWindowsMSVCEnvironment() ||
+      !Args.hasFlag(options::OPT_frtlib_defaultlib,
+                    options::OPT_fno_rtlib_defaultlib, true) ||
+      Args.hasArg(options::OPT_nostdlib, options::OPT_nodefaultlibs) ||
+      !TC.getVFS().exists(TC.getCompilerRT(Args, "builtins")))
+    return;
+
+  // With LTO the linker reads the names of the libraries before the code is
+  // generated, so it has to get this one in any case.
+  StringRef Option =
+      D.isUsingLTO() ? "--dependent-lib=" : "-compiler-rt-builtins=";
+  CmdArgs.push_back(
+      Args.MakeArgString(Option + TC.getCompilerRTBasename(Args, "builtins")));
+}
+
 static void addPGOAndCoverageFlags(const ToolChain &TC, Compilation &C,
                                    const JobAction &JA, const InputInfo &Output,
                                    const ArgList &Args, SanitizerArgs &SanArgs,
@@ -6294,6 +6313,8 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
   // NVPTX doesn't support PGO or coverage
   if (!Triple.isNVPTX())
     addPGOAndCoverageFlags(TC, C, JA, Output, Args, SanitizeArgs, CmdArgs);
+
+  addCompilerRTBuiltins(TC, D, Args, CmdArgs);
 
   Args.AddLastArg(CmdArgs, options::OPT_fclang_abi_compat_EQ);
 
