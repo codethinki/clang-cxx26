@@ -2736,6 +2736,64 @@ static void removeMemtagFromGlobal(GlobalVariable &G) {
   G.setSanitizerMetadata(Meta);
 }
 
+// The functions of compiler-rt that Clang and LLVM call by themselves and that
+// the libraries of MSVC do not have.
+static constexpr StringLiteral CompilerRTFunctions[] = {
+    // 128-bit integers.
+    "__ashlti3", "__ashrti3", "__lshrti3", "__multi3", "__muloti4", "__divti3",
+    "__modti3", "__divmodti4", "__udivti3", "__umodti3", "__udivmodti4",
+    "__clzti2", "__popcountti2", "__fixsfti", "__fixdfti", "__fixunssfti",
+    "__fixunsdfti", "__floattisf", "__floattidf", "__floatuntisf",
+    "__floatuntidf",
+    // Smaller integers.
+    "__mulosi4", "__mulodi4", "__popcountsi2", "__popcountdi2",
+    // __bf16.
+    "__extendbfsf2", "__truncsfbf2", "__truncdfbf2",
+    // _Complex and __builtin_powi.
+    "__mulsc3", "__muldc3", "__divsc3", "__divdc3", "__powisf2", "__powidf2",
+    // __builtin_cpu_supports, __builtin___clear_cache, -femulated-tls.
+    "__cpu_model", "__cpu_features2", "__cpu_indicator_init", "__clear_cache",
+    "__emutls_get_address"};
+static constexpr StringLiteral CompilerRTFloat16Functions[] = {
+    "__extendhfsf2", "__extendhfdf2",  "__truncsfhf2",
+    "__truncdfhf2",  "__gnu_h2f_ieee", "__gnu_f2h_ieee"};
+
+void AsmPrinter::emitCompilerRTLinkerOptions(const Module &M) {
+  const NamedMDNode *Options =
+      M.getNamedMetadata("llvm.compiler_rt.linker.options");
+  if (!Options)
+    return;
+
+  auto Mangle = [&](StringRef Name) {
+    SmallString<32> Mangled;
+    Mangler::getNameWithPrefix(Mangled, Name, getDataLayout());
+    return Mangled;
+  };
+  auto IsUsed = [&](StringRef Name) {
+    const MCSymbol *Symbol = OutContext.lookupSymbol(Mangle(Name));
+    return Symbol && Symbol->isUndefined();
+  };
+  bool UsesFloat16 = any_of(CompilerRTFloat16Functions, IsUsed);
+  if (!UsesFloat16 && none_of(CompilerRTFunctions, IsUsed))
+    return;
+
+  OutStreamer->switchSection(getObjFileLowering().getDrectveSection());
+  // Modules that were linked together may name the same library.
+  SmallSetVector<StringRef, 1> Unique;
+  for (const MDNode *Option : Options->operands())
+    for (const MDOperand &Piece : Option->operands())
+      Unique.insert(cast<MDString>(Piece)->getString());
+  for (StringRef Option : Unique)
+    OutStreamer->emitBytes((" " + Option).str());
+
+  // Visual Studio has a library with the same name that is built with MSVC. Its
+  // functions for _Float16 use other registers, so the program would get wrong
+  // numbers. Ask for a function that only a compiler-rt built with Clang has:
+  // the wrong library then is an error of the linker.
+  if (UsesFloat16)
+    OutStreamer->emitBytes((" /INCLUDE:" + Mangle("__truncsfbf2")).str());
+}
+
 bool AsmPrinter::doFinalization(Module &M) {
   // Set the MachineFunction to nullptr so that we can catch attempted
   // accesses to MF specific features at the module level and so that
@@ -3001,6 +3059,9 @@ bool AsmPrinter::doFinalization(Module &M) {
   // Allow the target to emit any magic that it wants at the end of the file,
   // after everything else has gone out.
   emitEndOfAsmFile(M);
+
+  if (Target.isOSBinFormatCOFF())
+    emitCompilerRTLinkerOptions(M);
 
   MMI = nullptr;
   AddrLabelSymbols = nullptr;

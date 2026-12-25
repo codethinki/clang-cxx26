@@ -87,6 +87,7 @@ Invoke-Checked "build" { ninja -C $build "-j$Jobs" clang lld clangd clang-tidy c
 foreach ($component in "clang", "clang-resource-headers", "clang-scan-deps", "clang-tidy", "clangd", "compiler-rt-headers", "lld", "llvm-ar", "llvm-lib") {
   Invoke-Checked "install $component" { cmake --install $build --component $component --prefix $Prefix | Out-Null }
 }
+Invoke-Checked "install the builtins" { cmake --install "$build/runtimes/builtins-bins" --prefix $Prefix | Out-Null }
 Invoke-Checked "install the runtimes" { cmake --install "$build/runtimes/runtimes-bins" --prefix $Prefix | Out-Null }
 Copy-Item $ProfileData "$Prefix/share/clang.profdata"
 
@@ -98,4 +99,24 @@ Invoke-Checked "check the install" {
     "$PSScriptRoot/check-install.cpp" -o $check -fuse-ld=lld -nostdlib -nostartfiles "-L$Prefix/lib" `
     -lc++ -lmsvcrt -lmsvcprt -lvcruntime -lucrt -lkernel32 "-Wl,/subsystem:console"
   if ($LASTEXITCODE -eq 0) { & $check }
+}
+
+# Programs find the builtins of compiler-rt without an option: with both linkers,
+# with LTO, and in a debug build that is linked the way CMake does it.
+foreach ($test in "int128_division_and_conversion.sh.cpp", "float16_conversion.pass.cpp") {
+  $source = "$root/libcxx/test/extensions/clang/$test"
+  $check = "$build/check-builtins"
+  foreach ($options in "-O0 -fuse-ld=link", "-O2 -fuse-ld=link", "-O2 -fuse-ld=lld", "-O2 -flto=thin -fuse-ld=lld") {
+    Invoke-Checked "$test $options" {
+      & "$Prefix/bin/clang++.exe" -std=c++26 $options.Split(" ") $source -o "$check.exe"
+      if ($LASTEXITCODE -eq 0) { & "$check.exe" }
+    }
+  }
+  Invoke-Checked "$test in a debug build" {
+    & "$Prefix/bin/clang++.exe" -std=c++26 -g -gcodeview -D_DEBUG -D_DLL -D_MT -Xclang --dependent-lib=msvcrtd -c $source -o "$check.obj"
+    if ($LASTEXITCODE -eq 0) {
+      & "$Prefix/bin/clang++.exe" -fuse-ld=lld-link -nostartfiles -nostdlib "$check.obj" -o "$check.exe" -lkernel32 -loldnames
+    }
+    if ($LASTEXITCODE -eq 0) { & "$check.exe" }
+  }
 }

@@ -5380,7 +5380,8 @@ clang-cl supports several features that require runtime library support:
 - Undefined Behavior Sanitizer (UBSan): ``-fsanitize=undefined``
 - Code coverage: ``-fprofile-instr-generate -fcoverage-mapping``
 - Profile Guided Optimization (PGO): ``-fprofile-generate``
-- Certain math operations (int128 division) require the builtins library
+- Certain math operations (int128 division, conversions of ``_Float16``)
+  require the builtins library
 
 In order to use these features, the user must link the right runtime libraries
 into their program. These libraries are distributed alongside Clang in the
@@ -5397,6 +5398,9 @@ directory. Using the example installation above, this would mean passing
 ``/LIBPATH:C:\Program Files\LLVM\lib\clang\11.0.0\lib\windows`` to the linker.
 If the user links the program with the ``clang`` or ``clang-cl`` drivers, the
 driver will pass this flag for them.
+
+An object file auto-links the builtins library only if it uses a function of
+this library, and only if the library was there when Clang compiled the file.
 
 The auto-linking can be disabled with -fno-rtlib-defaultlib. If that flag is
 used, pass the complete flag to required libraries as described for ASan below.

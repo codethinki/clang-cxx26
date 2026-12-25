@@ -1102,6 +1102,18 @@ void CodeGenModule::Release() {
       NMD->addOperand(MD);
   }
 
+  // Only the code generator knows if the module needs compiler-rt.
+  if (!CodeGenOpts.CompilerRTBuiltins.empty() &&
+      getTriple().isOSBinFormatCOFF()) {
+    llvm::SmallString<24> Opt;
+    getTargetCodeGenInfo().getDependentLibraryOption(
+        CodeGenOpts.CompilerRTBuiltins, Opt);
+    llvm::LLVMContext &C = getLLVMContext();
+    getModule()
+        .getOrInsertNamedMetadata("llvm.compiler_rt.linker.options")
+        ->addOperand(llvm::MDNode::get(C, llvm::MDString::get(C, Opt)));
+  }
+
   if (CodeGenOpts.DwarfVersion) {
     getModule().addModuleFlag(llvm::Module::Max, "Dwarf Version",
                               CodeGenOpts.DwarfVersion);

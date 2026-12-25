@@ -91,6 +91,18 @@ void visualstudio::Linker::ConstructJob(Compilation &C, const JobAction &JA,
     CmdArgs.push_back("-defaultlib:oldnames");
   }
 
+  // Add the compiler-rt library directories to libpath if they exist to help
+  // the linker find the various sanitizer, builtin, and profiling runtimes.
+  // They come first: Visual Studio has libraries with the same names, but built
+  // with MSVC. Its builtins lack the functions for 128-bit integers.
+  for (const auto &LibPath : TC.getLibraryPaths()) {
+    if (TC.getVFS().exists(LibPath))
+      CmdArgs.push_back(Args.MakeArgString("-libpath:" + LibPath));
+  }
+  auto CRTPath = TC.getCompilerRTPath();
+  if (TC.getVFS().exists(CRTPath))
+    CmdArgs.push_back(Args.MakeArgString("-libpath:" + CRTPath));
+
   // If the VC environment hasn't been configured (perhaps because the user
   // did not run vcvarsall), try to build a consistent link environment.  If
   // the environment variable is set however, assume the user knows what
@@ -151,16 +163,6 @@ void visualstudio::Linker::ConstructJob(Compilation &C, const JobAction &JA,
     // defined in flang's runtime libraries.
     CmdArgs.push_back("/subsystem:console");
   }
-
-  // Add the compiler-rt library directories to libpath if they exist to help
-  // the linker find the various sanitizer, builtin, and profiling runtimes.
-  for (const auto &LibPath : TC.getLibraryPaths()) {
-    if (TC.getVFS().exists(LibPath))
-      CmdArgs.push_back(Args.MakeArgString("-libpath:" + LibPath));
-  }
-  auto CRTPath = TC.getCompilerRTPath();
-  if (TC.getVFS().exists(CRTPath))
-    CmdArgs.push_back(Args.MakeArgString("-libpath:" + CRTPath));
 
   CmdArgs.push_back("-nologo");
 

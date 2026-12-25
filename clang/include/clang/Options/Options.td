@@ -8645,6 +8645,12 @@ def dependent_lib : Joined<["--"], "dependent-lib=">,
   HelpText<"Add dependent library">,
   MarshallingInfoStringVector<CodeGenOpts<"DependentLibraries">>;
 
+let Visibility = [CC1Option] in def compiler_rt_builtins_EQ
+    : Joined<["-"], "compiler-rt-builtins=">,
+    HelpText<"Add this dependent library if the object file uses functions of "
+             "compiler-rt (COFF only)">,
+    MarshallingInfoString<CodeGenOpts<"CompilerRTBuiltins">>;
+
 def split_dwarf_file : Separate<["-"], "split-dwarf-file">,
   HelpText<"Name of the split DWARF debug info file to encode in the object file">,
   MarshallingInfoString<CodeGenOpts<"SplitDwarfFile">>;
