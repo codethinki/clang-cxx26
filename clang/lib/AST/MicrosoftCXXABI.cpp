@@ -52,6 +52,10 @@ public:
     return ++StaticLocalNumber;
   }
 
+  unsigned getLastStaticLocalNumber(const VarDecl *VD) const override {
+    return VD->getTLSKind() ? StaticThreadlocalNumber : StaticLocalNumber;
+  }
+
   unsigned getManglingNumber(const VarDecl *VD,
                              unsigned MSLocalManglingNumber) override {
     return MSLocalManglingNumber;
