@@ -9,7 +9,6 @@
 #ifndef _LIBCPP___RANDOM_GENERATE_CANONICAL_H
 #define _LIBCPP___RANDOM_GENERATE_CANONICAL_H
 
-#include <__bit/countr.h>
 #include <__config>
 #include <__random/log2.h>
 #include <cstdint>
@@ -47,10 +46,7 @@ _LIBCPP_HIDE_FROM_ABI _RealType generate_canonical(_URNG& __g) {
     // invocations of g are made, and the result is trivially 0.
     return _RealType(0);
   } else {
-    // _LIBCPP_HAS_INT128 is 0 with the MSVC ABI, where programs do not link the
-    // compiler-rt functions for 128-bit division and conversion to floating
-    // point. The type itself exists, so only avoid these two operations below.
-#  if defined(__SIZEOF_INT128__)
+#  if _LIBCPP_HAS_INT128
     using _UInt = __uint128_t;
 #  else
     using _UInt = unsigned long long;
@@ -101,30 +97,7 @@ _LIBCPP_HIDE_FROM_ABI _RealType generate_canonical(_URNG& __g) {
         __s += static_cast<_UInt>(__g() - _URNG::min()) * __base;
       if (__s < __threshold) {
         constexpr _RealType __rd_real = static_cast<_RealType>(__rd);
-#  if _LIBCPP_HAS_INT128 || !defined(__SIZEOF_INT128__)
         return static_cast<_RealType>(__s / __x) / __rd_real;
-#  else
-        // floor(S/x) is less than r^d, which fits here: long double has 53
-        // digits with the MSVC ABI.
-        static_assert(__d <= numeric_limits<unsigned long long>::digits, "the quotient needs more than 64 bits");
-        unsigned long long __quotient = 0;
-        if constexpr (__params.__rk - 1 <= numeric_limits<unsigned long long>::max()) {
-          // S < R^k, so 64 bits are enough (e.g. mt19937, minstd_rand).
-          __quotient = static_cast<unsigned long long>(__s) / static_cast<unsigned long long>(__x);
-        } else if constexpr ((__x & (__x - 1)) == 0) {
-          // R is a power of two (e.g. ranlux48).
-          __quotient = static_cast<unsigned long long>(__s >> std::__countr_zero(__x));
-        } else {
-          // Long division for the rest.
-          for (size_t __i = __d; __i-- > 0;) {
-            if (__s >= (__x << __i)) {
-              __s -= __x << __i;
-              __quotient |= 1ull << __i;
-            }
-          }
-        }
-        return static_cast<_RealType>(__quotient) / __rd_real;
-#  endif
       }
     }
   }
