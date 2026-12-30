@@ -7286,7 +7286,8 @@ static EvalStmtResult EvaluateStmt(StmtResult &Result, EvalInfo &Info,
       if (auto *IS = dyn_cast<CXXIterableExpansionSelectExpr>(Select)) {
         EvaluateVarDecl(Info, IS->getRangeVar());
       } else if (auto *DS = dyn_cast<CXXDestructurableExpansionSelectExpr>(Select)) {
-        EvaluateVarDecl(Info, DS->getDecompositionDecl());
+        EvaluateDecl(Info, DS->getDecompositionDecl(),
+                     /*EvaluateConditionDecl=*/true);
       }
     }
 
