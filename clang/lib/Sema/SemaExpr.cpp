@@ -20493,6 +20493,13 @@ bool Sema::tryCaptureVariable(
   }
   assert((VD || isa<ResultNameDecl>(Var)) && "Cannot capture a null variable");
 
+  // Expansion statements do not introduce a capturing scope. Compute the
+  // context with them removed once, so that the comparisons against the lambda
+  // call operator below stay fixed across iterations, as for CurContext.
+  DeclContext *CurContextNoExpansion = CurContext;
+  while (isa<ExpansionStmtDecl>(CurContextNoExpansion))
+    CurContextNoExpansion = CurContextNoExpansion->getParent();
+
   const unsigned MaxFunctionScopesIndex = FunctionScopeIndexToStopAt
       ? *FunctionScopeIndexToStopAt : FunctionScopes.size() - 1;
   // We need to sync up the Declaration Context with the
@@ -20502,9 +20509,12 @@ bool Sema::tryCaptureVariable(
     unsigned FSIndex = FunctionScopes.size() - 1;
     // When we're parsing the lambda parameter list, the current DeclContext is
     // NOT the lambda but its parent. So move away the current LSI before
-    // aligning DC and FunctionScopeIndexToStopAt.
+    // aligning DC and FunctionScopeIndexToStopAt. AfterParameterList is also
+    // false in a specialization of a generic lambda, whose DeclContext is that
+    // of the lambda.
     if (auto *LSI = dyn_cast<LambdaScopeInfo>(FunctionScopes[FSIndex]);
-        FSIndex && LSI && !LSI->AfterParameterList)
+        FSIndex && LSI && !LSI->AfterParameterList &&
+        CurContextNoExpansion != LSI->CallOperator)
       --FSIndex;
     assert(MaxFunctionScopesIndex <= FSIndex &&
            "FunctionScopeIndexToStopAt should be no greater than FSIndex into "
@@ -20541,13 +20551,6 @@ bool Sema::tryCaptureVariable(
   bool Nested = false;
   bool Explicit = (Kind != TryCaptureKind::Implicit);
   unsigned FunctionScopesIndex = MaxFunctionScopesIndex;
-
-  // Expansion statements do not introduce a capturing scope. Compute the
-  // context with them removed once, so that the comparison against the lambda
-  // call operator below stays fixed across iterations, as it does for CurContext.
-  DeclContext *CurContextNoExpansion = CurContext;
-  while (isa<ExpansionStmtDecl>(CurContextNoExpansion))
-    CurContextNoExpansion = CurContextNoExpansion->getParent();
 
   do {
 
