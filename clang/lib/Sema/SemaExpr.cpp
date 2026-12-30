@@ -18589,14 +18589,31 @@ static void RemoveNestedImmediateInvocation(
   if (isa<CXXConstructExpr>(It->getPointer()->IgnoreImplicit()))
     Transformer.AllowSkippingFirstCXXConstructExpr = false;
 
+  // An immediate invocation is a full-expression itself, but it can be part of
+  // a bigger one, for example in the initializer of an init-capture. The
+  // pending cleanups and odr-uses are those of the bigger one then, so set them
+  // aside. MaybeCreateExprWithCleanups would discard them, see
+  // CheckForImmediateInvocation.
+  llvm::SaveAndRestore OuterCleanup(SemaRef.Cleanup, CleanupInfo());
+  Sema::MaybeODRUseExprSet OuterMaybeODRUseExprs;
+  std::swap(OuterMaybeODRUseExprs, SemaRef.MaybeODRUseExprs);
+  const size_t NumOuterCleanupObjects = SemaRef.ExprCleanupObjects.size();
+
   ExprResult Res = Transformer.TransformExpr(It->getPointer()->getSubExpr());
   // The result may not be usable in case of previous compilation errors.
   // In this case evaluation of the expression may result in crash so just
   // don't do anything further with the result.
   if (Res.isUsable()) {
-    Res = SemaRef.MaybeCreateExprWithCleanups(Res);
+    SemaRef.CleanupVarDeclMarking();
+    if (SemaRef.Cleanup.exprNeedsCleanups())
+      Res = ExprWithCleanups::Create(SemaRef.getASTContext(), Res.get(),
+                                     SemaRef.Cleanup.cleanupsHaveSideEffects(),
+                                     {});
     It->getPointer()->setSubExpr(Res.get());
   }
+
+  SemaRef.ExprCleanupObjects.truncate(NumOuterCleanupObjects);
+  std::swap(OuterMaybeODRUseExprs, SemaRef.MaybeODRUseExprs);
 }
 
 // KNOWN BUG (partially fixed 2026-09-12, Attempt 7, GitHub issue #1; six
