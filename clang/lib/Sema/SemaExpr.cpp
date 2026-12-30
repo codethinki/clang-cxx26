@@ -20738,6 +20738,11 @@ bool Sema::tryCaptureVariable(
         FunctionScopesIndex = MaxFunctionScopesIndex - 1;
         break;
       }
+      // The type of a constexpr variable decides whether it has to be captured.
+      // In a nested expansion statement of a template, it can be dependent.
+      // The instantiation of the lambda captures or diagnoses the variable.
+      if (VD && VD->isConstexpr() && VD->getType()->isDependentType())
+        return true;
       // Only skip capture for constexpr variables usable in constant
       // expressions. This includes expansion variables (scalars and
       // reflections) but we need to be careful not to include regular constexpr
