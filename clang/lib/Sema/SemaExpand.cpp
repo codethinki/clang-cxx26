@@ -235,16 +235,7 @@ bool tryMakeCXXIterableExpansionSelectExpr(
     RangeVar->setImplicit();
     if (ExpansionVar->isConstexpr())
       RangeVar->setConstexpr(true);
-    // Lvalue references need no lifetime extension. The non-lvalue path
-    // remains by-value, so its source temporary is not the range variable.
-    if (!BindByReference && !BindByRvalueReference && !CanCopyConstruct &&
-        !LifetimeExtendTemps.empty()) {
-      InitializedEntity Entity =
-          InitializedEntity::InitializeVariable(RangeVar);
-      for (auto *MTE : LifetimeExtendTemps)
-        MTE->setExtendingDecl(RangeVar, Entity.allocateManglingNumber());
-    }
-
+    S.extendExpansionStmtTemporaries(RangeVar, LifetimeExtendTemps);
     S.AddInitializerToDecl(RangeVar, Range, false);
     if (RangeVar->isInvalidDecl()) {
       SelectResult = ExprError();
@@ -364,18 +355,36 @@ ExprResult makeCXXDestructurableExpansionSelectExpr(
   if (ExpansionVar->isConstexpr())
     DD->setConstexpr(true);
 
-  if (!LifetimeExtendTemps.empty()) {
-    InitializedEntity Entity = InitializedEntity::InitializeVariable(DD);
-    for (auto *MTE : LifetimeExtendTemps)
-      MTE->setExtendingDecl(DD, Entity.allocateManglingNumber());
-  }
+  S.extendExpansionStmtTemporaries(DD, LifetimeExtendTemps);
 
+  // AddInitializerToDecl creates an ExprWithCleanups for the full-expression.
+  // One in the reference binding would end the extended temporaries, too.
+  if (auto *WithCleanups = dyn_cast<ExprWithCleanups>(Range)) {
+    S.Cleanup.setExprNeedsCleanups(WithCleanups->cleanupsHaveSideEffects());
+    S.ExprCleanupObjects.append(WithCleanups->getObjects().begin(),
+                                WithCleanups->getObjects().end());
+    Range = WithCleanups->getSubExpr();
+  }
   S.AddInitializerToDecl(DD, Range, false);
 
   return CXXDestructurableExpansionSelectExpr::Create(S.Context, DD,
                                                       TParamRef, ExpansionVar);
 }
 }  // close anonymous namespace
+
+void Sema::extendExpansionStmtTemporaries(
+    VarDecl *RangeVar, ArrayRef<MaterializeTemporaryExpr *> Temporaries) {
+  // [class.temporary]: a temporary of the expansion-initializer persists for
+  // the lifetime of the reference it initializes, if any. An iterating
+  // statement has an object for a prvalue. The elements of a constexpr
+  // expansion variable are read by the constant evaluator, not from there.
+  if (!isa<DecompositionDecl>(RangeVar) &&
+      (!RangeVar->getType()->isReferenceType() || RangeVar->isConstexpr()))
+    return;
+  InitializedEntity Entity = InitializedEntity::InitializeVariable(RangeVar);
+  for (MaterializeTemporaryExpr *MTE : Temporaries)
+    MTE->setExtendingDecl(RangeVar, Entity.allocateManglingNumber());
+}
 
 StmtResult Sema::ActOnCXXExpansionStmt(
     NonTypeTemplateParmDecl *NTTP, SourceLocation TemplateKWLoc,

@@ -16359,6 +16359,11 @@ public:
       SourceLocation RParenLoc, BuildForRangeKind Kind,
       ArrayRef<MaterializeTemporaryExpr *> LifetimeExtendTemps);
 
+  /// Extend the lifetime of the temporaries of an expansion-initializer to
+  /// that of \p RangeVar, the hidden variable that it initializes.
+  void extendExpansionStmtTemporaries(
+      VarDecl *RangeVar, ArrayRef<MaterializeTemporaryExpr *> Temporaries);
+
   ExprResult ActOnCXXExpansionInitList(SourceLocation LBraceLoc,
                                        MultiExprArg SubExprs,
                                        SourceLocation RBraceLoc);
