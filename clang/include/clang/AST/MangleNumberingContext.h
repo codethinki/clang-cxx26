@@ -29,6 +29,8 @@ class VarDecl;
 class MangleNumberingContext {
   // The index of the next lambda we encounter in this context.
   unsigned LambdaIndex = 0;
+  // The index of the next local entity of an expansion in this context.
+  unsigned ExpansionLocalIndex = 0;
 
 public:
   virtual ~MangleNumberingContext() {}
@@ -43,6 +45,13 @@ public:
 
   /// Static locals are numbered by source order.
   virtual unsigned getStaticLocalNumber(const VarDecl *VD) = 0;
+
+  /// Retrieve the most recent number handed out by getStaticLocalNumber for
+  /// variables that would be numbered alongside \p VD, without allocating a new
+  /// one.
+  virtual unsigned getLastStaticLocalNumber(const VarDecl *VD) const {
+    return 0;
+  }
 
   /// Retrieve the mangling number of a static local variable within
   /// this context.
@@ -73,6 +82,11 @@ public:
   // used for deduplicating lambdas across modules. Note that this is a simple
   // sequence number and is not ABI-dependent.
   unsigned getNextLambdaIndex() { return LambdaIndex++; }
+
+  // Retrieve the index of the next local entity that is synthesized for an
+  // expansion of an expansion statement in this context. This is a simple
+  // sequence number as well.
+  unsigned getNextExpansionLocalIndex() { return ExpansionLocalIndex++; }
 };
 
 } // end namespace clang

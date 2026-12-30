@@ -760,8 +760,7 @@ bool Sema::assignExpansionLocalManglingNumber(NamedDecl *D) {
   while (auto *CD = dyn_cast<CapturedDecl>(DC))
     DC = CD->getParent();
   if (!getLangOpts().CPlusPlus || !ExpansionStmtSynthesisContext ||
-      DC != ExpansionStmtSynthesisContext ||
-      Context.getTargetInfo().getCXXABI().isMicrosoft())
+      DC != ExpansionStmtSynthesisContext)
     return false;
 
   auto *VD = dyn_cast<VarDecl>(D);
@@ -783,7 +782,7 @@ bool Sema::assignExpansionLocalManglingNumber(NamedDecl *D) {
   // local entities in it have forwarded the numbers of their patterns, which
   // were allocated from the pattern function's numbering context. Start after
   // the last of those, so we can't collide with them.
-  unsigned Offset = 0;
+  unsigned Offset = 0, StaticLocalOffset = 0;
   if (auto *FD = dyn_cast<FunctionDecl>(DC))
     if (const FunctionDecl *Pattern = FD->getTemplateInstantiationPattern();
         Pattern && Pattern != FD) {
@@ -791,13 +790,27 @@ bool Sema::assignExpansionLocalManglingNumber(NamedDecl *D) {
           Context.getManglingNumberContext(Pattern);
       Offset = VD ? PatternCtx.getLastManglingNumber(VD)
                   : PatternCtx.getLastManglingNumber(TD);
+      if (VD)
+        StaticLocalOffset = PatternCtx.getLastStaticLocalNumber(VD);
     }
 
+  // The Microsoft ABI does not number the entities with the same name, but the
+  // scopes of the function, in the order of the source. There is no such number
+  // for an expansion, and MSVC has no expansion statements to be compatible
+  // with. Use numbers that are too high for a scope of the source, but fit in
+  // the 16 bits that MSHIPNumberingContext has for them.
+  unsigned MSNumber = 0;
+  if (Context.getTargetInfo().getCXXABI().isMicrosoft())
+    MSNumber = 0x8000 + MCtx->getNextExpansionLocalIndex();
+
   if (VD) {
-    Context.setManglingNumber(VD, Offset + MCtx->getManglingNumber(VD, 0));
-    Context.setStaticLocalNumber(VD, MCtx->getStaticLocalNumber(VD));
+    Context.setManglingNumber(VD,
+                              Offset + MCtx->getManglingNumber(VD, MSNumber));
+    Context.setStaticLocalNumber(VD, StaticLocalOffset +
+                                         MCtx->getStaticLocalNumber(VD));
   } else {
-    Context.setManglingNumber(TD, Offset + MCtx->getManglingNumber(TD, 0));
+    Context.setManglingNumber(TD,
+                              Offset + MCtx->getManglingNumber(TD, MSNumber));
   }
   return true;
 }
