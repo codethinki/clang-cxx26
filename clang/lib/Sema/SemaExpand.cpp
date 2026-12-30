@@ -318,6 +318,12 @@ ExprResult makeCXXDestructurableExpansionSelectExpr(
     Ctx = Sema::ExpressionEvaluationContext::ImmediateFunctionContext;
   EnterExpressionEvaluationContext ExprEvalCtx(S, Ctx);
 
+  // The bindings are not repeated, so they are not in the dependent context of
+  // the expansion statement. Otherwise nothing instantiated their get<I>().
+  Sema::ContextRAII BindingContext(
+      S, cast<ExpansionStmtDecl>(S.CurContext)->getParent(),
+      /*NewThis=*/false);
+
   UnsignedOrNone Arity = S.GetDecompositionElementCount(Range->getType(),
                                                         Range->getBeginLoc());
   if (!Arity) {
@@ -330,23 +336,18 @@ ExprResult makeCXXDestructurableExpansionSelectExpr(
     return ExprError();
   }
 
-  QualType QT = S.Context.getAutoDeductType();
-  if (ExpansionVar->getType()->isReferenceType())
-    // 'SpelledAsLValue' must track the expansion variable's own declared
-    // reference kind: 'auto&' needs a hidden binding of lvalue-reference
-    // type, but 'auto&&' needs an rvalue-reference (forwarding) type. This
-    // was previously hardcoded to 'true' unconditionally, which is
-    // indistinguishable from 'auto&' for any consumer of the resulting
-    // reference type -- in particular, it forced every hidden binding built
-    // here to be a plain lvalue reference even when the user wrote 'auto&&',
-    // so binding to a genuine prvalue range (e.g. 'template for (auto&&
-    // elem : SomeTuple{})') hard-errored with "non-const lvalue reference
-    // ... cannot bind to a temporary" instead of correctly binding via
-    // rvalue-reference/forwarding semantics (see issue #181).
-    QT = S.BuildReferenceType(
-        QT, !ExpansionVar->getType()->isRValueReferenceType(),
-        Range->getBeginLoc(), DeclarationName());
-
+  // [stmt.expand]: the bindings are always declared with 'auto&&', whatever the
+  // type of the expansion variable is. An lvalue is not copied, and a temporary
+  // lives as long as the statement.
+  //
+  // A temporary is not const, so it is not usable in constant expressions, even
+  // if a constexpr reference extends its lifetime. A constexpr variable that is
+  // initialized by the prvalue is, and it has the same lifetime.
+  const bool IsConstexprObject =
+      ExpansionVar->isConstexpr() && Range->isPRValue() &&
+      !ExpansionVar->getType()->isRValueReferenceType();
+  QualType QT = IsConstexprObject ? S.Context.getAutoDeductType()
+                                  : S.Context.getAutoRRefDeductType();
   SmallVector<BindingDecl *, 4> Bindings;
   for (size_t k = 0; k < *Arity; ++k) {
     Bindings.push_back(BindingDecl::Create(S.Context, S.CurContext,
@@ -632,11 +633,28 @@ Sema::BuildCXXDestructurableExpansionSelectExpr(DecompositionDecl *DD,
   unsigned I = ER.Val.getInt().getZExtValue();
   assert(I < DD->bindings().size());
 
-  MarkAnyDeclReferenced(Idx->getBeginLoc(), DD, true);
-  if (auto *BD = DD->bindings()[I]; auto *HVD = BD->getHoldingVar())
-    return HVD->getInit();
-  else
-    return BD->getBinding();
+  SourceLocation Loc = Idx->getBeginLoc();
+  MarkAnyDeclReferenced(Loc, DD, true);
+  BindingDecl *BD = DD->bindings()[I];
+  if (VarDecl *HoldingVar = BD->getHoldingVar())
+    MarkAnyDeclReferenced(Loc, HoldingVar, true);
+  Expr *Binding = BD->getBinding();
+
+  // [stmt.expand] (CWG3149): the expansion variable is initialized with 'ui' if
+  // the expansion-initializer is an lvalue, otherwise with
+  // 'static_cast<decltype(ui)&&>(ui)'.
+  if (DD->getType()->isLValueReferenceType())
+    return Binding;
+  // The cast of a bit-field gives a temporary with its value.
+  if (Binding->refersToBitField())
+    return DefaultLvalueConversion(Binding);
+  QualType T = BuildReferenceType(BD->getType(), /*SpelledAsLValue=*/false, Loc,
+                                  DeclarationName());
+  if (T.isNull())
+    return ExprError();
+  return BuildCXXNamedCast(Loc, tok::kw_static_cast,
+                           Context.getTrivialTypeSourceInfo(T, Loc), Binding,
+                           SourceRange(Loc, Loc), SourceRange(Loc, Loc));
 }
 
 ExprResult
