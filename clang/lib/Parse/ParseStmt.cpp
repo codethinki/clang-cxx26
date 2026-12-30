@@ -2035,6 +2035,19 @@ StmtResult Parser::ParseForStatement(SourceLocation *TrailingElseLoc,
 
   SourceLocation EmptyInitStmtSemiLoc;
 
+  // The init-statement of an expansion statement is not in a dependent context.
+  // Look for the ';', the for-range-declaration is in such a context.
+  std::optional<Sema::ContextRAII> InitStmtContext;
+  std::optional<LeaveExpansionStmtTemplateRAII> LeaveTemplate;
+  if (ForRangeInfo.ExpansionStmt && Tok.isNoneOf(tok::semi, tok::r_paren)) {
+    RevertingTentativeParsingAction PA(*this);
+    if (SkipUntil(tok::semi, StopBeforeMatch | StopAtCodeCompletion)) {
+      InitStmtContext.emplace(Actions, Actions.CurContext->getParent(),
+                              /*NewThis=*/false);
+      LeaveTemplate.emplace(*this, /*Active=*/true);
+    }
+  }
+
   // Parse the first part of the for specifier.
   if (Tok.is(tok::semi)) {  // for (;
     ProhibitAttributes(attrs);
@@ -2085,7 +2098,8 @@ StmtResult Parser::ParseForStatement(SourceLocation *TrailingElseLoc,
       FirstPart = Actions.ActOnDeclStmt(DG, DeclStart, Tok.getLocation());
     } else {
       // In C++0x, "for (T NS:a" might not be a typo for ::
-      bool MightBeForRangeStmt = getLangOpts().CPlusPlus || getLangOpts().ObjC;
+      bool MightBeForRangeStmt =
+          (getLangOpts().CPlusPlus || getLangOpts().ObjC) && !LeaveTemplate;
       ColonProtectionRAIIObject ColonProtection(*this, MightBeForRangeStmt);
       ParsedAttributes DeclSpecAttrs(AttrFactory);
       DG = ParseSimpleDeclaration(
@@ -2168,6 +2182,9 @@ StmtResult Parser::ParseForStatement(SourceLocation *TrailingElseLoc,
       }
     }
   }
+
+  LeaveTemplate.reset();
+  InitStmtContext.reset();
 
   // Parse the second part of the for specifier.
   if (!ForEach && !ForRangeInfo.ParsedForRangeDecl() &&

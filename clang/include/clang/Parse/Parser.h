@@ -7907,6 +7907,38 @@ private:
     unsigned getOriginalDepth() const { return Depth - AddedLevels; }
   };
 
+  /// Leaves the template of an expansion statement for a part of its heading.
+  ///
+  /// Only the for-range-declaration, the elements of an expansion-init-list and
+  /// the compound-statement are repeated. The init-statement and any other
+  /// expansion-initializer are evaluated once: a lambda there does not depend
+  /// on the index, and its template parameters have the depth of the context of
+  /// the statement.
+  class LeaveExpansionStmtTemplateRAII {
+    Parser &P;
+    bool Active;
+
+  public:
+    LeaveExpansionStmtTemplateRAII(Parser &P, bool Active)
+        : P(P), Active(Active) {
+      if (!Active)
+        return;
+      assert(P.getCurScope()->getFlags() & Scope::ExpansionStmtScope);
+      P.getCurScope()->setIsTemplateParamScope(false);
+      --P.TemplateParameterDepth;
+    }
+    ~LeaveExpansionStmtTemplateRAII() {
+      if (!Active)
+        return;
+      P.getCurScope()->setIsTemplateParamScope(true);
+      ++P.TemplateParameterDepth;
+    }
+    LeaveExpansionStmtTemplateRAII(const LeaveExpansionStmtTemplateRAII &) =
+        delete;
+    LeaveExpansionStmtTemplateRAII &
+    operator=(const LeaveExpansionStmtTemplateRAII &) = delete;
+  };
+
   /// Gathers and cleans up TemplateIdAnnotations when parsing of a
   /// top-level declaration is finished.
   SmallVector<TemplateIdAnnotation *, 16> TemplateIds;
