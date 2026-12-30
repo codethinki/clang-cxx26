@@ -2358,10 +2358,15 @@ Parser::DeclGroupPtrTy Parser::ParseDeclGroup(ParsingDeclSpec &DS,
         Actions.OpenMP().startOpenMPCXXRangeFor();
 
       {
+        // The elements of an expansion-init-list are part of the template of
+        // the expansion statement, any other expansion-initializer is not.
+        const bool LeaveTemplate =
+            FRI->ExpansionStmt && Tok.isNot(tok::l_brace);
         DeclContext *DC = Actions.CurContext;
-        while (isa<ExpansionStmtDecl>(DC))
-          DC = DC->getParent();
+        if (LeaveTemplate)
+          DC = cast<ExpansionStmtDecl>(DC)->getParent();
         Sema::ContextRAII CtxGuard(Actions, DC, /*NewThis=*/false);
+        LeaveExpansionStmtTemplateRAII TemplateGuard(*this, LeaveTemplate);
 
         if (Tok.is(tok::l_brace))
           FRI->RangeExpr = FRI->ExpansionStmt ? ParseExpansionInitList() :

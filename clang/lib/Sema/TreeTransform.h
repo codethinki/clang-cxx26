@@ -852,6 +852,15 @@ public:
   QualType TransformReferenceType(TypeLocBuilder &TLB, ReferenceTypeLoc TL);
 
   StmtResult TransformCompoundStmt(CompoundStmt *S, bool IsStmtExpr);
+
+  /// The context of the parts of an expansion statement that are not repeated:
+  /// the init-statement, and an expansion-initializer that is not a list. A
+  /// lambda there must not be in the dependent context of the statement.
+  DeclContext *getExpansionStmtParentContext() {
+    DeclContext *DC = SemaRef.CurContext;
+    return isa<ExpansionStmtDecl>(DC) ? DC->getParent() : DC;
+  }
+  StmtResult TransformExpansionStmtInit(Stmt *Init);
   ExprResult TransformCXXNamedCastExpr(CXXNamedCastExpr *E);
 
   TemplateParameterList *TransformTemplateParameterList(
@@ -9333,18 +9342,24 @@ TreeTransform<Derived>::TransformExplDependentCallExpr(
 // Expansions Statements (C++2c, P1306).
 
 template <typename Derived>
+StmtResult TreeTransform<Derived>::TransformExpansionStmtInit(Stmt *Init) {
+  if (!Init)
+    return Init;
+
+  Sema::ContextRAII InitContext(SemaRef, getExpansionStmtParentContext(),
+                                /*NewThis=*/false);
+  return getDerived().TransformStmt(Init, StmtDiscardKind::NotDiscarded);
+}
+
+template <typename Derived>
 StmtResult
 TreeTransform<Derived>::TransformCXXIndeterminateExpansionStmt(
                                              CXXIndeterminateExpansionStmt *S) {
   // Transform optional init-statement.
-  Stmt *Init = S->getInit();
-  if (Init) {
-    StmtResult SR = getDerived().TransformStmt(Init,
-                                               StmtDiscardKind::NotDiscarded);
-    if (SR.isInvalid())
-      return StmtError();
-    Init = SR.get();
-  }
+  StmtResult InitResult = TransformExpansionStmtInit(S->getInit());
+  if (InitResult.isInvalid())
+    return StmtError();
+  Stmt *Init = InitResult.get();
 
   // Transform expansion variable declaration (e.g., could have dependent type).
   StmtResult SR = getDerived().TransformStmt(S->getExpansionVarStmt(),
@@ -9387,14 +9402,10 @@ StmtResult
 TreeTransform<Derived>::TransformCXXIterableExpansionStmt(
                                                   CXXIterableExpansionStmt *S) {
   // Transform optional init-statement.
-  Stmt *Init = S->getInit();
-  if (Init) {
-    StmtResult SR = getDerived().TransformStmt(Init,
-                                               StmtDiscardKind::NotDiscarded);
-    if (SR.isInvalid())
-      return StmtError();
-    Init = SR.get();
-  }
+  StmtResult InitResult = TransformExpansionStmtInit(S->getInit());
+  if (InitResult.isInvalid())
+    return StmtError();
+  Stmt *Init = InitResult.get();
 
   StmtResult SR;
   {
@@ -9412,6 +9423,8 @@ TreeTransform<Derived>::TransformCXXIterableExpansionStmt(
         Init = WithCleanups->getSubExpr();
 
       if (auto *Select = cast<CXXIterableExpansionSelectExpr>(Init)) {
+        Sema::ContextRAII RangeContext(SemaRef, getExpansionStmtParentContext(),
+                                       /*NewThis=*/false);
         auto *New = getDerived().TransformDefinition(Select->getBeginLoc(),
                                                      Select->getRangeVar());
         if (!New || New->isInvalidDecl())
@@ -9459,14 +9472,10 @@ StmtResult
 TreeTransform<Derived>::TransformCXXDestructurableExpansionStmt(
                                             CXXDestructurableExpansionStmt *S) {
   // Transform optional init-statement.
-  Stmt *Init = S->getInit();
-  if (Init) {
-    StmtResult SR = getDerived().TransformStmt(Init,
-                                               StmtDiscardKind::NotDiscarded);
-    if (SR.isInvalid())
-      return StmtError();
-    Init = SR.get();
-  }
+  StmtResult InitResult = TransformExpansionStmtInit(S->getInit());
+  if (InitResult.isInvalid())
+    return StmtError();
+  Stmt *Init = InitResult.get();
 
   // Transform the structured bindings variable.
   // This must be done only once per expansion-statement, so we do it here
@@ -9477,6 +9486,8 @@ TreeTransform<Derived>::TransformCXXDestructurableExpansionStmt(
       Init = WithCleanups->getSubExpr();
 
     if (auto *Select = cast<CXXDestructurableExpansionSelectExpr>(Init)) {
+      Sema::ContextRAII RangeContext(SemaRef, getExpansionStmtParentContext(),
+                                     /*NewThis=*/false);
       auto *New = getDerived().TransformDefinition(
           Select->getBeginLoc(), Select->getDecompositionDecl());
       if (!New || New->isInvalidDecl())
@@ -9527,13 +9538,10 @@ StmtResult
 TreeTransform<Derived>::TransformCXXInitListExpansionStmt(
                                                   CXXInitListExpansionStmt *S) {
   // Transform optional init-statement.
-  Stmt *Init = S->getInit();
-  if (Init) {
-    StmtResult SR = getDerived().TransformStmt(Init);
-    if (SR.isInvalid())
-      return StmtError();
-    Init = SR.get();
-  }
+  StmtResult InitResult = TransformExpansionStmtInit(S->getInit());
+  if (InitResult.isInvalid())
+    return StmtError();
+  Stmt *Init = InitResult.get();
 
   // Transform expansion variable declaration (e.g., could have dependent type).
   StmtResult SR = getDerived().TransformStmt(S->getExpansionVarStmt());
@@ -9578,11 +9586,8 @@ TreeTransform<Derived>::TransformCXXIndeterminateExpansionSelectExpr(
                                        CXXIndeterminateExpansionSelectExpr *E) {
   ExprResult Range;
   {
-    DeclContext *DC = SemaRef.CurContext;
-    while (isa<ExpansionStmtDecl>(DC))
-      DC = DC->getParent();
-    Sema::ContextRAII CtxGuard(SemaRef, DC, false);
-
+    Sema::ContextRAII CtxGuard(SemaRef, getExpansionStmtParentContext(),
+                               /*NewThis=*/false);
     Range = getDerived().TransformExpr(E->getRangeExpr());
   }
   Range = SemaRef.MaybeCreateExprWithCleanups(Range);

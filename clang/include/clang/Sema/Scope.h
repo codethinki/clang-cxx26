@@ -510,6 +510,16 @@ public:
     return getFlags() & Scope::TemplateParamScope;
   }
 
+  /// Turn the scope into a template parameter scope, or back into one that is
+  /// not. setFlags does the same, but gives the scope a new number for the
+  /// mangling of the Microsoft ABI.
+  void setIsTemplateParamScope(bool Enable) {
+    Flags = Enable ? Flags | TemplateParamScope : Flags & ~TemplateParamScope;
+    TemplateParamParent = Enable        ? this
+                          : getParent() ? getParent()->getTemplateParamParent()
+                                        : nullptr;
+  }
+
   /// isFunctionPrototypeScope - Return true if this scope is a
   /// function prototype scope.
   bool isFunctionPrototypeScope() const {
